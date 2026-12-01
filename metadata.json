@@ -1,0 +1,6 @@
+{
+  "name": "VaultMind",
+  "description": "VaultMind is an AI-powered treasury intelligence platform built on Solana. Your treasury. Your intelligence.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
