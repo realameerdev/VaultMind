@@ -108,6 +108,11 @@ import {VaultmindLogo} from './vaultmind-logo';
                   </a>
                 </li>
                 <li>
+                  <a routerLink="/market" class="hover:text-[#10B981] transition-colors">
+                    Live Crypto Market (500+)
+                  </a>
+                </li>
+                <li>
                   <a routerLink="/dashboard/simulator" class="hover:text-[#10B981] transition-colors">
                     Scenario Simulator
                   </a>

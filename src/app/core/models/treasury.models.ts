@@ -109,22 +109,72 @@ export interface LiveMarketState {
   error: string | null;
 }
 
-export type SolanaProviderId = 'phantom' | 'solflare' | 'backpack';
+export type KnownSolanaProviderId = 'phantom' | 'solflare' | 'backpack' | 'mwa';
+export type SolanaProviderId = KnownSolanaProviderId | (string & {});
+
+export type WalletLifecycleStep =
+  | 'disconnected'
+  | 'wallet_selected'
+  | 'request_initiated'
+  | 'waiting_for_authorization'
+  | 'authorization_approved'
+  | 'wallet_connected'
+  | 'error';
 
 export interface WalletProviderInfo {
   id: SolanaProviderId;
   name: string;
   subtitle: string;
   installed: boolean;
+  isStandardExtra?: boolean;
+  connectionMethod:
+    | 'injected'
+    | 'wallet-standard'
+    | 'mobile-mwa'
+    | 'mobile-deeplink'
+    | 'mobile-browse'
+    | 'unavailable';
   installUrl: string;
+  mobileBrowseUrl: string;
 }
 
 export interface WalletConnectionState {
   status: 'disconnected' | 'connecting' | 'connected' | 'error';
+  lifecycleStep: WalletLifecycleStep;
   providerId: SolanaProviderId | null;
   providerName: string | null;
+  connectionType: 'extension' | 'wallet-standard' | 'mobile-mwa' | 'mobile-deeplink' | null;
   publicKey: string | null;
   shortAddress: string | null;
   solBalance: number | null;
   errorMessage: string | null;
+  canOfferDeeplinkFallback?: boolean;
+  pendingDeeplinkUrl?: string | null;
+  pendingCustomSchemeUrl?: string | null;
+}
+
+export interface MarketCoin {
+  id: string;
+  symbol: string;
+  name: string;
+  image: string;
+  current_price: number | null;
+  market_cap: number | null;
+  market_cap_rank: number | null;
+  total_volume: number | null;
+  high_24h: number | null;
+  low_24h: number | null;
+  price_change_percentage_24h: number | null;
+  circulating_supply: number | null;
+  last_updated: string | null;
+}
+
+export interface MarketCoinsResponse {
+  source: 'coingecko-live' | 'unavailable';
+  cached: boolean;
+  stale: boolean;
+  updatedAt: string | null;
+  total: number;
+  coins: MarketCoin[];
+  error: string | null;
 }

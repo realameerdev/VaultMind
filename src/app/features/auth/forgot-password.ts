@@ -12,6 +12,16 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
   template: `
     <div class="min-h-screen bg-[#07111F] vm-grid-surface flex flex-col justify-center px-4 py-12">
       <div class="w-full max-w-md mx-auto space-y-6">
+        <div>
+          <a
+            routerLink="/"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#101D30] hover:bg-[#142238] border border-slate-400/15 text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors"
+          >
+            <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">arrow_back</mat-icon>
+            <span>Back to Home</span>
+          </a>
+        </div>
+
         <div class="text-center space-y-2">
           <a routerLink="/" class="inline-flex justify-center">
             <app-vaultmind-logo size="lg" />

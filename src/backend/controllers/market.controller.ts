@@ -37,6 +37,28 @@ export async function getMarketPrices(
   }
 }
 
+export async function getMarketCoins(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    const rawLimit = Number(req.query['limit'] ?? 500);
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(rawLimit, 50), 750) : 500;
+    const forceRefresh = req.query['refresh'] === 'true';
+
+    const result = await coingeckoService.getMarketCoins(limit, forceRefresh);
+    if (result.source === 'unavailable') {
+      res.status(502).json(result);
+      return;
+    }
+
+    res.json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function getMarketHistory(
   req: Request,
   res: Response,

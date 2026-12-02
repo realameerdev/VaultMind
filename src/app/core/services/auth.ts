@@ -42,7 +42,7 @@ export class AuthService {
         ok: false,
         code: 'FIREBASE_NOT_CONFIGURED',
         message:
-          'Firebase Authentication credentials are not configured in this environment. You can explore all features right away in Public Demo Mode.',
+          'Account sign-in is not yet active. You can explore all features right away in Public Demo Mode.',
       };
     }
 
@@ -71,7 +71,7 @@ export class AuthService {
         ok: false,
         code: 'FIREBASE_NOT_CONFIGURED',
         message:
-          'Firebase Authentication credentials are not configured in this environment yet. Continue to Public Demo Mode to inspect the full platform.',
+          'Account registration is not yet active. Continue to Public Demo Mode to inspect the full platform.',
       };
     }
 
@@ -88,7 +88,7 @@ export class AuthService {
         ok: false,
         code: 'FIREBASE_NOT_CONFIGURED',
         message:
-          'Google Sign-In requires Firebase Authentication project credentials. Public Demo Mode is available without creating an account.',
+          'Google Sign-In is not yet active. Public Demo Mode is available without creating an account.',
       };
     }
 
@@ -112,8 +112,7 @@ export class AuthService {
       return {
         ok: false,
         code: 'FIREBASE_NOT_CONFIGURED',
-        message:
-          'Password reset emails require Firebase Authentication configuration. No email was sent.',
+        message: 'Password reset is not yet active. No email was sent.',
       };
     }
 

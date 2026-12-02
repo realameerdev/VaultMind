@@ -1,19 +1,11 @@
 import {NextFunction, Request, Response} from 'express';
-import {getBackendConfig} from '../config/env';
 import {solanaRpcService} from '../integrations/solana-rpc.service';
 import {assertValidSolanaAddress} from '../middleware/auth';
 
 export function getHealthStatus(_req: Request, res: Response): void {
-  const cfg = getBackendConfig();
   res.json({
     ok: true,
     service: 'vaultmind-api',
-    integrations: {
-      solanaRpcConfigured: cfg.isRpcConfigured,
-      solanaRpcHost: cfg.solanaRpcHost,
-      aiConfigured: Boolean(cfg.geminiApiKey),
-      coingeckoPlan: cfg.coingeckoPlan,
-    },
     timestamp: new Date().toISOString(),
   });
 }

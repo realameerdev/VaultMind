@@ -1,16 +1,21 @@
-import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {SIMULATED_ASSISTANT_PROMPTS} from '../../core/data/demo-treasury.data';
 import {ChatMessage} from '../../core/models/treasury.models';
 import {TreasuryService} from '../../core/services/treasury';
+import {WalletService} from '../../core/services/wallet';
+import {ScrollReveal} from '../../shared/directives/scroll-reveal';
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'app-ai-showcase',
-  imports: [MatIconModule, ReactiveFormsModule],
+  imports: [MatIconModule, ReactiveFormsModule, ScrollReveal],
   template: `
-    <div class="rounded-[22px] bg-[#101D30] border border-slate-400/15 overflow-hidden shadow-lg">
+    <div
+      appScrollReveal
+      class="rounded-[22px] bg-[#101D30] border border-slate-400/15 overflow-hidden shadow-lg"
+    >
       <!-- Top Context Bar -->
       <div
         class="px-5 sm:px-6 py-4 bg-[#0B1728] border-b border-slate-400/15 flex flex-wrap items-center justify-between gap-3"
@@ -26,7 +31,11 @@ import {TreasuryService} from '../../core/services/treasury';
               VaultMind Treasury Analyst
             </div>
             <div class="text-xs text-[#94A3B8]">
-              Simulated Demo Portfolio ($1,248,420.00) · Predefined Demo Responses
+              @if (isWalletMode()) {
+                Connected Wallet (&#36;{{ treasury.totalValueUsd().toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) }}) · Live On-Chain Context
+              } @else {
+                Simulated Demo Portfolio (&#36;1,248,420.00) · Predefined Demo Responses
+              }
             </div>
           </div>
         </div>
@@ -47,7 +56,7 @@ import {TreasuryService} from '../../core/services/treasury';
           Suggested questions
         </div>
         <div class="flex flex-wrap gap-2">
-          @for (item of suggestedPrompts; track item.prompt) {
+          @for (item of activePrompts(); track item.prompt) {
             <button
               type="button"
               [disabled]="isGenerating()"
@@ -61,21 +70,21 @@ import {TreasuryService} from '../../core/services/treasury';
       </div>
 
       <!-- Conversation Area -->
-      <div class="p-5 sm:p-6 space-y-4 max-h-[390px] overflow-y-auto bg-[#07111F]/40">
+      <div class="p-4 sm:p-6 space-y-4 max-h-[50dvh] sm:max-h-[390px] overflow-y-auto bg-[#07111F]/40">
         @for (msg of messages(); track msg.id) {
           <div
             class="flex"
             [class]="msg.role === 'user' ? 'justify-end' : 'justify-start'"
           >
             <div
-              class="max-w-[88%] sm:max-w-[78%] rounded-2xl px-4 py-3.5 text-sm leading-relaxed"
+              class="max-w-[92%] sm:max-w-[78%] rounded-2xl px-4 py-3.5 text-sm leading-relaxed"
               [class]="
                 msg.role === 'user'
                   ? 'bg-[#10B981] text-[#07111F] font-medium'
                   : 'bg-[#142238] border border-slate-400/15 text-[#F8FAFC]'
               "
             >
-              <p>{{ msg.content }}</p>
+              <p class="whitespace-pre-line">{{ msg.content }}</p>
 
               @if (msg.highlights && msg.highlights.length > 0) {
                 <div class="mt-3 pt-3 border-t border-slate-400/15 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
@@ -103,7 +112,7 @@ import {TreasuryService} from '../../core/services/treasury';
                 class="mt-2 flex items-center justify-between gap-4 text-[11px]"
                 [class]="msg.role === 'user' ? 'text-[#07111F]/70' : 'text-[#64748B]'"
               >
-                <span>{{ msg.sourceLabel || (msg.role === 'user' ? 'You' : 'Simulated Demo') }}</span>
+                <span>{{ msg.sourceLabel || (msg.role === 'user' ? 'You' : isWalletMode() ? 'Connected Wallet' : 'Simulated Demo') }}</span>
                 <span>{{ msg.timestamp }}</span>
               </div>
             </div>
@@ -118,7 +127,7 @@ import {TreasuryService} from '../../core/services/treasury';
               <mat-icon class="!text-[16px] !w-[16px] !h-[16px] animate-spin text-[#10B981]">
                 autorenew
               </mat-icon>
-              <span>Analyzing simulated demo portfolio...</span>
+              <span>{{ isWalletMode() ? 'Analyzing connected wallet balances...' : 'Analyzing simulated demo portfolio...' }}</span>
             </div>
           </div>
         }
@@ -133,8 +142,12 @@ import {TreasuryService} from '../../core/services/treasury';
         <input
           type="text"
           formControlName="prompt"
-          placeholder="Ask about SOL exposure, scenario drawdowns, or treasury policy..."
-          aria-label="Ask VaultMind demo assistant"
+          [placeholder]="
+            isWalletMode()
+              ? 'Ask about your live wallet holdings, concentration, or liquidity...'
+              : 'Ask about SOL exposure, scenario drawdowns, or treasury policy...'
+          "
+          aria-label="Ask VaultMind assistant"
           class="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-[#101D30] border border-slate-400/20 focus:border-[#10B981] focus:outline-none text-sm text-[#F8FAFC] placeholder-[#64748B]"
         />
         <button
@@ -150,9 +163,23 @@ import {TreasuryService} from '../../core/services/treasury';
   `,
 })
 export class AiShowcase {
-  private readonly treasury = inject(TreasuryService);
+  readonly treasury = inject(TreasuryService);
+  private readonly wallet = inject(WalletService);
 
-  readonly suggestedPrompts = SIMULATED_ASSISTANT_PROMPTS;
+  private readonly walletPrompts = [
+    {prompt: 'Summarize my connected wallet balance and exposure'},
+    {prompt: 'What is my stablecoin reserve share?'},
+    {prompt: 'Highlight any concentration risks in my holdings'},
+    {prompt: 'How would a 20% market drop affect my wallet?'},
+  ];
+
+  readonly isWalletMode = computed(
+    () => this.treasury.mode() === 'wallet' || this.wallet.isConnected(),
+  );
+  readonly activePrompts = computed(() =>
+    this.isWalletMode() ? this.walletPrompts : SIMULATED_ASSISTANT_PROMPTS,
+  );
+
   readonly isGenerating = signal(false);
 
   readonly chatForm = new FormGroup({
@@ -163,15 +190,32 @@ export class AiShowcase {
   });
 
   readonly messages = signal<ChatMessage[]>([this.createWelcomeMessage()]);
+  private lastContextKey = '';
+
+  constructor() {
+    effect(() => {
+      const mode = this.treasury.mode();
+      const connected = this.wallet.isConnected();
+      const loading = this.treasury.isLoadingWalletPortfolio();
+      const total = this.treasury.totalValueUsd().toFixed(2);
+      const count = this.treasury.activeAssets().length;
+      const key = `${mode}:${connected}:${loading}:${total}:${count}`;
+
+      if (key !== this.lastContextKey) {
+        this.lastContextKey = key;
+        this.messages.set([this.createWelcomeMessage()]);
+      }
+    });
+  }
 
   onSubmit(): void {
     const raw = this.chatForm.controls.prompt.value.trim();
     if (!raw || this.isGenerating()) return;
     this.chatForm.reset({prompt: ''});
-    this.sendPrompt(raw);
+    void this.sendPrompt(raw);
   }
 
-  sendPrompt(text: string): void {
+  async sendPrompt(text: string): Promise<void> {
     if (this.isGenerating()) return;
 
     const userMsg: ChatMessage = {
@@ -183,6 +227,18 @@ export class AiShowcase {
 
     this.messages.update((list) => [...list, userMsg]);
     this.isGenerating.set(true);
+
+    if (this.isWalletMode()) {
+      const res = await this.treasury.askLiveGeminiAssistant(text);
+      if (res.ok) {
+        this.messages.update((list) => [...list, res.message]);
+      } else {
+        const fallback = this.treasury.generateSimulatedAssistantReply(text);
+        this.messages.update((list) => [...list, fallback]);
+      }
+      this.isGenerating.set(false);
+      return;
+    }
 
     setTimeout(() => {
       const reply = this.treasury.generateSimulatedAssistantReply(text);
@@ -196,6 +252,56 @@ export class AiShowcase {
   }
 
   private createWelcomeMessage(): ChatMessage {
+    if (this.isWalletMode()) {
+      if (this.treasury.isLoadingWalletPortfolio()) {
+        return {
+          id: 'welcome-wallet-loading',
+          role: 'assistant',
+          content:
+            'Wallet connected. Syncing your real Solana balances and clearing demo data...',
+          timestamp: 'Syncing',
+          sourceLabel: 'Connected Wallet Intelligence',
+          highlights: [
+            {label: 'Connected Balance', value: 'Syncing...', tone: 'neutral'},
+            {label: 'Holdings', value: 'Loading', tone: 'neutral'},
+            {label: 'Demo State', value: 'Cleared', tone: 'positive'},
+          ],
+        };
+      }
+
+      const total = this.treasury.totalValueUsd();
+      const top = this.treasury.topAsset();
+      const stablePct = this.treasury.stablecoinReservePct();
+      const formattedTotal = `$${total.toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })}`;
+
+      return {
+        id: 'welcome-wallet-ready',
+        role: 'assistant',
+        content:
+          total <= 0 || this.treasury.activeAssets().length === 0
+            ? 'Your connected wallet currently has $0.00 in detected Solana or SPL token balances. Demo data has been cleared—ask a question or fund the wallet to track live analytics.'
+            : `Connected to your live Solana wallet (${formattedTotal} across ${this.treasury.activeAssets().length} assets). Select a question above or ask about your real holdings.`,
+        timestamp: 'Ready',
+        sourceLabel: 'Connected Wallet Intelligence',
+        highlights: [
+          {label: 'Live Treasury', value: formattedTotal, tone: 'neutral'},
+          {
+            label: 'Top Exposure',
+            value: top ? `${top.symbol} · ${top.allocationPct.toFixed(1)}%` : 'None',
+            tone: top && top.allocationPct > 50 ? 'warning' : 'neutral',
+          },
+          {
+            label: 'Stablecoin Liquidity',
+            value: `${stablePct.toFixed(1)}%`,
+            tone: 'positive',
+          },
+        ],
+      };
+    }
+
     return {
       id: 'welcome-1',
       role: 'assistant',

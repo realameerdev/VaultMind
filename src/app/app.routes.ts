@@ -12,6 +12,11 @@ export const routes: Routes = [
     pathMatch: 'full',
   },
   {
+    path: 'market',
+    loadComponent: () =>
+      import('./features/market/public-market').then((m) => m.PublicMarket),
+  },
+  {
     path: 'dashboard',
     loadComponent: () =>
       import('./features/dashboard/dashboard-shell').then((m) => m.DashboardShell),
@@ -25,6 +30,11 @@ export const routes: Routes = [
         path: 'analytics',
         loadComponent: () =>
           import('./features/dashboard/analytics').then((m) => m.DashboardAnalytics),
+      },
+      {
+        path: 'market',
+        loadComponent: () =>
+          import('./features/dashboard/market').then((m) => m.DashboardMarket),
       },
       {
         path: 'assistant',
@@ -69,6 +79,11 @@ export const routes: Routes = [
     data: {section: 'terms'},
     loadComponent: () =>
       import('./features/legal/legal').then((m) => m.LegalPage),
+  },
+  {
+    path: 'wallet-callback/:provider',
+    loadComponent: () =>
+      import('./features/wallet/wallet-callback').then((m) => m.WalletCallback),
   },
   {
     path: '**',

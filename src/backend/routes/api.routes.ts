@@ -1,7 +1,7 @@
 import {Router} from 'express';
 import {analyzeTreasury} from '../controllers/ai.controller';
 import {getHealthStatus, getSolanaDiagnostics} from '../controllers/health.controller';
-import {getMarketHistory, getMarketPrices} from '../controllers/market.controller';
+import {getMarketCoins, getMarketHistory, getMarketPrices} from '../controllers/market.controller';
 import {getWalletPortfolio, postSolBalance} from '../controllers/solana.controller';
 import {optionalAuthContext} from '../middleware/auth';
 import {createRateLimiter} from '../middleware/rate-limit';
@@ -33,6 +33,7 @@ apiRouter.post('/solana/balance', standardLimiter, postSolBalance);
 
 // CoinGecko Market Data
 apiRouter.get('/market/prices', standardLimiter, getMarketPrices);
+apiRouter.get('/market/coins', standardLimiter, getMarketCoins);
 apiRouter.get('/market/history/:coingeckoId', standardLimiter, getMarketHistory);
 
 // Server-side AI Treasury Intelligence

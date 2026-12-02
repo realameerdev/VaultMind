@@ -29,11 +29,11 @@ import {HistoryPoint} from '../../core/models/treasury.models';
         <!-- Horizontal reference grid lines -->
         @for (line of gridLines(); track line.y) {
           <line
-            [attr.x1]="padLeft"
-            [attr.x2]="width - padRight"
+            [attr.x1]="compact() ? 8 : padLeft"
+            [attr.x2]="width - (compact() ? 8 : padRight)"
             [attr.y1]="line.y"
             [attr.y2]="line.y"
-            stroke="rgba(148, 163, 184, 0.12)"
+            stroke="rgba(148, 163, 184, 0.14)"
             stroke-dasharray="3 4"
             stroke-width="1"
           />
@@ -42,8 +42,8 @@ import {HistoryPoint} from '../../core/models/treasury.models';
               [attr.x]="padLeft - 8"
               [attr.y]="line.y + 4"
               text-anchor="end"
-              fill="#64748B"
-              font-size="10.5"
+              fill="#8FA3BC"
+              font-size="11.5"
               class="font-mono-tabular"
             >
               {{ line.label }}
@@ -62,7 +62,7 @@ import {HistoryPoint} from '../../core/models/treasury.models';
             [attr.d]="linePath()"
             fill="none"
             stroke="#10B981"
-            stroke-width="2.25"
+            stroke-width="2.5"
             stroke-linecap="round"
             stroke-linejoin="round"
           />
@@ -74,10 +74,10 @@ import {HistoryPoint} from '../../core/models/treasury.models';
             @if (idx === 0 || idx === plottedPoints().length - 1 || idx % labelStep() === 0) {
               <text
                 [attr.x]="pt.x"
-                [attr.y]="height() - 6"
+                [attr.y]="height() - 5"
                 text-anchor="middle"
-                fill="#64748B"
-                font-size="10.5"
+                fill="#8FA3BC"
+                font-size="11.5"
               >
                 {{ pt.label }}
               </text>
@@ -91,30 +91,31 @@ import {HistoryPoint} from '../../core/models/treasury.models';
             [attr.x1]="active.x"
             [attr.x2]="active.x"
             [attr.y1]="padTop"
-            [attr.y2]="height() - padBottom"
-            stroke="rgba(148, 163, 184, 0.25)"
+            [attr.y2]="height() - (compact() ? 10 : padBottom)"
+            stroke="rgba(148, 163, 184, 0.28)"
             stroke-width="1"
           />
           <circle
             [attr.cx]="active.x"
             [attr.cy]="active.y"
-            r="5"
+            r="5.5"
             fill="#10B981"
             stroke="#07111F"
             stroke-width="2"
           />
         }
 
-        <!-- Invisible hover hit columns -->
+        <!-- Invisible hover & touch columns -->
         @for (pt of plottedPoints(); track pt.label; let idx = $index) {
           <rect
             [attr.x]="pt.x - hitWidth() / 2"
             [attr.y]="padTop"
             [attr.width]="hitWidth()"
-            [attr.height]="height() - padTop - padBottom"
+            [attr.height]="height() - padTop - (compact() ? 10 : padBottom)"
             fill="transparent"
             class="cursor-crosshair"
             (mouseenter)="hoveredIndex.set(idx)"
+            (click)="hoveredIndex.set(idx)"
           />
         }
       </svg>
@@ -122,7 +123,7 @@ import {HistoryPoint} from '../../core/models/treasury.models';
       <!-- Floating readout bar -->
       @if (activePoint(); as active) {
         <div
-          class="mt-2 flex items-center justify-between text-xs text-[#94A3B8] border-t border-slate-400/10 pt-2"
+          class="mt-2 flex items-center justify-between text-xs text-[#94A3B8] border-t border-slate-400/12 pt-2"
         >
           <span>{{ active.label }}</span>
           <span class="font-mono-tabular font-semibold text-[#F8FAFC]">
@@ -138,11 +139,11 @@ export class PortfolioAreaChart {
   readonly compact = input<boolean>(false);
 
   readonly width = 560;
-  readonly height = computed(() => (this.compact() ? 150 : 230));
-  readonly padLeft = 56;
+  readonly height = computed(() => (this.compact() ? 145 : 220));
+  readonly padLeft = 60;
   readonly padRight = 14;
   readonly padTop = 14;
-  readonly padBottom = 26;
+  readonly padBottom = 28;
   readonly gradientId = `vm-area-grad-${Math.random().toString(36).slice(2, 8)}`;
 
   readonly hoveredIndex = signal<number | null>(null);
@@ -185,7 +186,7 @@ export class PortfolioAreaChart {
 
   readonly hitWidth = computed(() => {
     const len = Math.max(this.plottedPoints().length, 1);
-    return (this.width - this.padLeft) / len;
+    return (this.width - (this.compact() ? 16 : this.padLeft)) / len;
   });
 
   readonly linePath = computed(() => {

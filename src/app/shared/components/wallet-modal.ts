@@ -18,9 +18,9 @@ import {WalletService} from '../../core/services/wallet';
         aria-labelledby="wallet-modal-title"
       >
         <div
-          class="w-full max-w-md rounded-[20px] bg-[#101D30] border border-slate-400/20 shadow-xl overflow-hidden"
+          class="w-full max-w-md max-h-[90dvh] flex flex-col rounded-[20px] bg-[#101D30] border border-slate-400/20 shadow-xl overflow-hidden"
         >
-          <div class="flex items-center justify-between px-6 py-5 border-b border-slate-400/15">
+          <div class="flex items-center justify-between px-4 sm:px-6 py-4 sm:py-5 border-b border-slate-400/15 shrink-0">
             <div>
               <h2 id="wallet-modal-title" class="text-lg font-bold text-[#F8FAFC]">
                 Connect Solana Wallet
@@ -32,14 +32,14 @@ import {WalletService} from '../../core/services/wallet';
             <button
               type="button"
               (click)="wallet.closeModal()"
-              class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#142238] transition-colors"
+              class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#142238] transition-colors shrink-0"
               aria-label="Close wallet dialog"
             >
               <mat-icon>close</mat-icon>
             </button>
           </div>
 
-          <div class="p-6 space-y-4">
+          <div class="p-4 sm:p-6 space-y-4 overflow-y-auto">
             @if (wallet.isConnected()) {
               <div class="p-4 rounded-2xl bg-[#142238] border border-emerald-500/30 space-y-3">
                 <div class="flex items-center justify-between">
@@ -53,7 +53,11 @@ import {WalletService} from '../../core/services/wallet';
                 <div class="flex items-baseline justify-between">
                   <span class="text-xs text-[#94A3B8]">Native SOL Balance</span>
                   <span class="text-base font-bold text-[#F8FAFC] font-mono-tabular">
-                    {{ wallet.state().solBalance ?? 0 }} SOL
+                    @if (treasury.isLoadingWalletPortfolio() && wallet.state().solBalance === null) {
+                      Retrieving...
+                    } @else {
+                      {{ wallet.state().solBalance ?? 0 }} SOL
+                    }
                   </span>
                 </div>
                 <div class="flex gap-2.5 pt-1">
@@ -75,6 +79,31 @@ import {WalletService} from '../../core/services/wallet';
                 </div>
               </div>
             } @else {
+              <div class="p-3.5 rounded-xl bg-[#0B1728] border border-emerald-500/20 flex items-start gap-2.5 text-xs text-[#94A3B8] leading-relaxed">
+                <mat-icon class="!text-[17px] !w-[17px] !h-[17px] text-[#10B981] shrink-0 mt-0.5">
+                  verified_user
+                </mat-icon>
+                <span>
+                  Your wallet will ask you to confirm read-only access to your public address and balances. Once approved, all demo data clears and only your real wallet is shown.
+                </span>
+              </div>
+
+              @if (wallet.isEmbeddedFrame() && wallet.isMobileBrowser()) {
+                <div class="p-3 rounded-xl bg-[#0B1728] border border-[#F59E0B]/30 flex items-center justify-between gap-3 text-xs">
+                  <span class="text-[#94A3B8]">
+                    Inside preview frame. For native wallet callbacks, open in a full browser tab.
+                  </span>
+                  <a
+                    [href]="wallet.getCurrentTopUrl()"
+                    target="_top"
+                    rel="noopener noreferrer"
+                    class="shrink-0 font-semibold text-[#10B981] hover:text-[#34D399]"
+                  >
+                    Open Full Tab
+                  </a>
+                </div>
+              }
+
               <div class="space-y-2.5">
                 @for (provider of wallet.providers(); track provider.id) {
                   <button
@@ -83,22 +112,22 @@ import {WalletService} from '../../core/services/wallet';
                     (click)="connectProvider(provider.id)"
                     class="w-full flex items-center justify-between px-4 py-3.5 rounded-2xl bg-[#0B1728] hover:bg-[#142238] border border-slate-400/15 hover:border-emerald-500/35 transition-all text-left disabled:opacity-60"
                   >
-                    <div class="flex items-center gap-3">
+                    <div class="flex items-center gap-3 min-w-0 pr-2">
                       <span
-                        class="w-10 h-10 rounded-xl bg-[#142238] border border-slate-400/15 flex items-center justify-center text-[#10B981]"
+                        class="w-10 h-10 rounded-xl bg-[#142238] border border-slate-400/15 flex items-center justify-center text-[#10B981] shrink-0"
                       >
                         <mat-icon>account_balance_wallet</mat-icon>
                       </span>
-                      <div>
-                        <div class="text-sm font-semibold text-[#F8FAFC]">
+                      <div class="min-w-0">
+                        <div class="text-sm font-semibold text-[#F8FAFC] truncate">
                           {{ provider.name }}
                         </div>
-                        <div class="text-xs text-[#94A3B8]">
+                        <div class="text-xs text-[#94A3B8] truncate">
                           {{ provider.subtitle }}
                         </div>
                       </div>
                     </div>
-                    <span class="text-xs font-medium text-[#10B981] inline-flex items-center gap-1">
+                    <span class="text-xs font-medium text-[#10B981] inline-flex items-center gap-1 shrink-0">
                       @if (
                         wallet.state().status === 'connecting' &&
                         wallet.state().providerId === provider.id
@@ -113,33 +142,145 @@ import {WalletService} from '../../core/services/wallet';
                 }
               </div>
 
+              @if (wallet.state().status === 'connecting') {
+                <div class="p-3.5 rounded-xl bg-[#142238] border border-emerald-500/30 text-xs text-[#F8FAFC] space-y-2">
+                  <div class="flex items-center gap-2 text-[#10B981] font-semibold">
+                    <mat-icon class="!text-[17px] !w-[17px] !h-[17px] animate-spin">sync</mat-icon>
+                    <span>{{ wallet.lifecycleLabel() }}</span>
+                  </div>
+                  <p class="text-[#94A3B8] leading-relaxed">
+                    Approve the connection request in {{ wallet.state().providerName || 'your wallet' }} to grant read-only access.
+                  </p>
+                  @if (wallet.state().pendingDeeplinkUrl; as deeplink) {
+                    <div class="pt-1 flex flex-wrap items-center gap-4">
+                      <a
+                        [href]="deeplink"
+                        target="_top"
+                        rel="noopener noreferrer"
+                        class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                      >
+                        <span>Approve in {{ wallet.state().providerName }}</span>
+                        <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">check_circle</mat-icon>
+                      </a>
+                      @if (wallet.state().pendingCustomSchemeUrl; as schemeUrl) {
+                        <a
+                          [href]="schemeUrl"
+                          target="_top"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                        >
+                          <span>Launch App Directly</span>
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">launch</mat-icon>
+                        </a>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+
               @if (wallet.state().status === 'error' && wallet.state().errorMessage) {
                 <div
-                  class="p-3.5 rounded-xl bg-[#142238] border border-[#F59E0B]/35 text-xs text-[#F8FAFC] space-y-2"
+                  class="p-3.5 rounded-xl bg-[#142238] border border-[#F59E0B]/35 text-xs text-[#F8FAFC] space-y-2.5"
                 >
                   <div class="flex items-start gap-2 text-[#F59E0B] font-semibold">
                     <mat-icon class="!text-[18px] !w-[18px] !h-[18px] shrink-0">info</mat-icon>
-                    <span>Wallet Extension Notice</span>
+                    <span>Wallet Connection Notice</span>
                   </div>
                   <p class="text-[#94A3B8] leading-relaxed">
                     {{ wallet.state().errorMessage }}
                   </p>
+                  @if (wallet.state().providerId; as failedId) {
+                    <div class="pt-1 flex flex-wrap items-center gap-4">
+                      @if (wallet.state().pendingDeeplinkUrl; as deeplink) {
+                        <a
+                          [href]="deeplink"
+                          target="_top"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                        >
+                          <span>Approve in {{ wallet.state().providerName }}</span>
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">check_circle</mat-icon>
+                        </a>
+                      }
+                      @if (wallet.state().pendingCustomSchemeUrl; as schemeUrl) {
+                        <a
+                          [href]="schemeUrl"
+                          target="_top"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                        >
+                          <span>Launch {{ wallet.state().providerName }} App</span>
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">launch</mat-icon>
+                        </a>
+                      }
+                      @if (wallet.isEmbeddedFrame() && wallet.isMobileBrowser()) {
+                        <a
+                          [href]="wallet.getCurrentTopUrl()"
+                          target="_top"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                        >
+                          <span>Open in Full Browser Tab</span>
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">open_in_new</mat-icon>
+                        </a>
+                      }
+                      @if (
+                        wallet.state().canOfferDeeplinkFallback &&
+                        failedId === 'mwa'
+                      ) {
+                        <button
+                          type="button"
+                          (click)="wallet.connectViaUniversalLink('phantom')"
+                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                        >
+                          <span>Use Phantom Link</span>
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">link</mat-icon>
+                        </button>
+                      }
+                      @if (
+                        wallet.isMobileBrowser() &&
+                        (failedId === 'phantom' || failedId === 'solflare' || failedId === 'backpack')
+                      ) {
+                        <a
+                          [href]="wallet.getMobileBrowseUrl(failedId)"
+                          target="_top"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                        >
+                          <span>Open in {{ wallet.state().providerName }} Browser</span>
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">open_in_new</mat-icon>
+                        </a>
+                      } @else if (!wallet.isMobileBrowser()) {
+                        <a
+                          [href]="wallet.getInstallUrl(failedId)"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
+                        >
+                          <span>Install {{ wallet.state().providerName }}</span>
+                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">open_in_new</mat-icon>
+                        </a>
+                      }
+                    </div>
+                  }
                 </div>
               }
             }
 
-            <div class="pt-3 border-t border-slate-400/15 flex items-center justify-between gap-3">
-              <span class="text-xs text-[#64748B]">
-                No wallet ready? Inspect the full workspace with simulated data.
-              </span>
-              <button
-                type="button"
-                (click)="enterDemoMode()"
-                class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#142238] hover:bg-[#1B2D49] border border-slate-400/20 text-xs font-semibold text-[#F8FAFC] transition-colors"
-              >
-                Explore Demo
-              </button>
-            </div>
+            @if (!wallet.isConnected()) {
+              <div class="pt-3 border-t border-slate-400/15 flex items-center justify-between gap-3">
+                <span class="text-xs text-[#64748B]">
+                  No wallet ready? Inspect the full workspace with simulated data.
+                </span>
+                <button
+                  type="button"
+                  (click)="enterDemoMode()"
+                  class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#142238] hover:bg-[#1B2D49] border border-slate-400/20 text-xs font-semibold text-[#F8FAFC] transition-colors"
+                >
+                  Explore Demo
+                </button>
+              </div>
+            }
           </div>
         </div>
       </div>
@@ -148,7 +289,7 @@ import {WalletService} from '../../core/services/wallet';
 })
 export class WalletModal {
   readonly wallet = inject(WalletService);
-  private readonly treasury = inject(TreasuryService);
+  readonly treasury = inject(TreasuryService);
   private readonly router = inject(Router);
 
   async connectProvider(providerId: SolanaProviderId): Promise<void> {

@@ -98,3 +98,40 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #334155;
 }
+
+@keyframes vmNavSwipeBg {
+  0% {
+    opacity: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes vmNavSwipeIn {
+  0% {
+    opacity: 0.9;
+    transform: translate3d(-14px, -5px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.vm-nav-swipe-bg {
+  animation: vmNavSwipeBg 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.vm-nav-swipe-in {
+  animation: vmNavSwipeIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-nav-swipe-bg,
+  .vm-nav-swipe-in {
+    animation: none;
+  }
+}
