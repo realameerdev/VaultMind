@@ -21,7 +21,7 @@ export async function getMarketPrices(
         .filter((id) => /^[a-z0-9-]+$/.test(id))
         .slice(0, 20);
       if (ids.length === 0) {
-        throw new ValidationError('Provide valid CoinGecko asset IDs.');
+        throw new ValidationError('Provide valid asset identifiers.');
       }
     }
 
@@ -67,7 +67,7 @@ export async function getMarketHistory(
   try {
     const coingeckoId = String(req.params['coingeckoId'] ?? '').trim().toLowerCase();
     if (!/^[a-z0-9-]+$/.test(coingeckoId)) {
-      throw new ValidationError('Invalid CoinGecko asset identifier.');
+      throw new ValidationError('Invalid asset identifier.');
     }
 
     const rawDays = Number(req.query['days'] ?? 30);

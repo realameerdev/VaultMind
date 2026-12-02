@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Anonymous non-PII treasury workspace identified by a high-entropy capability workspaceId.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "High-entropy workspace identifier matching document ID.",
+          "minLength": 24,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferredMode": {
+          "type": "string",
+          "description": "Active treasury workspace mode.",
+          "enum": ["demo", "wallet"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["workspaceId", "preferredMode", "createdAt", "updatedAt"]
+    },
+    "TreasuryPolicy": {
+      "title": "TreasuryPolicy",
+      "description": "Treasury guardrail rule evaluated against active portfolio holdings.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace identifier owning this policy.",
+          "minLength": 24,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short descriptive policy title.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "description": "Treasury risk category.",
+          "enum": ["Concentration", "Liquidity", "Drawdown", "Execution"]
+        },
+        "ruleSummary": {
+          "type": "string",
+          "description": "Plain-language explanation of the rule condition.",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "thresholdValue": {
+          "type": "number",
+          "description": "Percentage threshold between 1 and 100."
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit symbol for threshold measurement.",
+          "enum": ["%"]
+        },
+        "currentValue": {
+          "type": "number",
+          "description": "Latest evaluated percentage value."
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether the policy is active."
+        },
+        "status": {
+          "type": "string",
+          "description": "Compliance state against current holdings.",
+          "enum": ["Compliant", "Attention"]
+        },
+        "walletAddress": {
+          "type": "string",
+          "description": "Scope key: empty string for demo workspace or Solana Base58 address.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "title",
+        "category",
+        "ruleSummary",
+        "thresholdValue",
+        "unit",
+        "currentValue",
+        "enabled",
+        "status",
+        "walletAddress",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SmartAlert": {
+      "title": "SmartAlert",
+      "description": "Configurable monitoring alert attached to a treasury workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "description": "Parent workspace identifier owning this alert.",
+          "minLength": 24,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Short alert title.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "condition": {
+          "type": "string",
+          "description": "Trigger condition description.",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "assetSymbol": {
+          "type": "string",
+          "description": "Target token ticker symbol.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "severity": {
+          "type": "string",
+          "description": "Alert severity level.",
+          "enum": ["info", "warning", "critical"]
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether monitoring is active."
+        },
+        "triggered": {
+          "type": "boolean",
+          "description": "Whether the alert condition is currently triggered."
+        },
+        "lastChecked": {
+          "type": "string",
+          "description": "Human-readable check status label.",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "walletAddress": {
+          "type": "string",
+          "description": "Scope key: empty string for demo workspace or Solana Base58 address.",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "title",
+        "condition",
+        "assetSymbol",
+        "severity",
+        "enabled",
+        "triggered",
+        "lastChecked",
+        "walletAddress",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": {"$ref": "#/entities/Workspace"},
+      "description": "Anonymous non-PII workspace metadata anchored by a high-entropy capability workspaceId."
+    },
+    "/workspaces/{workspaceId}/policies/{policyId}": {
+      "schema": {"$ref": "#/entities/TreasuryPolicy"},
+      "description": "Workspace treasury guardrail rules scoped to demo or a connected Solana wallet."
+    },
+    "/workspaces/{workspaceId}/alerts/{alertId}": {
+      "schema": {"$ref": "#/entities/SmartAlert"},
+      "description": "Workspace smart monitoring alerts scoped to demo or a connected Solana wallet."
+    }
+  }
+}

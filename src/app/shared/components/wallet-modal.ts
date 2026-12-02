@@ -60,21 +60,38 @@ import {WalletService} from '../../core/services/wallet';
                     }
                   </span>
                 </div>
-                <div class="flex gap-2.5 pt-1">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                   <button
                     type="button"
                     (click)="openWalletDashboard()"
-                    class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#07111F] text-sm font-semibold transition-colors"
+                    class="sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#07111F] text-xs font-bold transition-colors whitespace-nowrap"
                   >
-                    <mat-icon class="!text-[18px] !w-[18px] !h-[18px]">dashboard</mat-icon>
-                    Open Treasury
+                    <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">dashboard</mat-icon>
+                    <span>Treasury</span>
                   </button>
+                  @if (wallet.state().publicKey; as pubKey) {
+                    <button
+                      type="button"
+                      [disabled]="treasury.isLoadingWalletPortfolio()"
+                      (click)="treasury.loadWalletPortfolio(pubKey)"
+                      class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#0B1728] hover:bg-[#182A44] border border-slate-400/20 text-xs font-semibold text-[#F8FAFC] transition-colors whitespace-nowrap disabled:opacity-50"
+                    >
+                      <mat-icon
+                        class="!text-[15px] !w-[15px] !h-[15px] text-[#10B981]"
+                        [class.animate-spin]="treasury.isLoadingWalletPortfolio()"
+                      >
+                        refresh
+                      </mat-icon>
+                      <span>Reload On-Chain</span>
+                    </button>
+                  }
                   <button
                     type="button"
                     (click)="disconnectWallet()"
-                    class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B1728] border border-slate-400/20 text-sm font-medium text-[#F87171] hover:bg-[#142238] transition-colors"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-[#0B1728] hover:bg-[#1F1B2C] border border-slate-400/20 hover:border-[#F87171]/40 text-xs font-semibold text-[#CBD5E1] hover:text-[#F87171] transition-colors whitespace-nowrap"
                   >
-                    Disconnect
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">link_off</mat-icon>
+                    <span>Disconnect</span>
                   </button>
                 </div>
               </div>
@@ -84,14 +101,14 @@ import {WalletService} from '../../core/services/wallet';
                   verified_user
                 </mat-icon>
                 <span>
-                  Your wallet will ask you to confirm read-only access to your public address and balances. Once approved, all demo data clears and only your real wallet is shown.
+                  Your wallet will ask you to approve read-only access to your balances. Once approved, demo data clears and only your real wallet is shown.
                 </span>
               </div>
 
               @if (wallet.isEmbeddedFrame() && wallet.isMobileBrowser()) {
                 <div class="p-3 rounded-xl bg-[#0B1728] border border-[#F59E0B]/30 flex items-center justify-between gap-3 text-xs">
                   <span class="text-[#94A3B8]">
-                    Inside preview frame. For native wallet callbacks, open in a full browser tab.
+                    For smoother mobile wallet approval, open VaultMind in a full browser tab.
                   </span>
                   <a
                     [href]="wallet.getCurrentTopUrl()"
@@ -223,19 +240,6 @@ import {WalletService} from '../../core/services/wallet';
                           <span>Open in Full Browser Tab</span>
                           <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">open_in_new</mat-icon>
                         </a>
-                      }
-                      @if (
-                        wallet.state().canOfferDeeplinkFallback &&
-                        failedId === 'mwa'
-                      ) {
-                        <button
-                          type="button"
-                          (click)="wallet.connectViaUniversalLink('phantom')"
-                          class="inline-flex items-center gap-1 font-semibold text-[#10B981] hover:text-[#34D399]"
-                        >
-                          <span>Use Phantom Link</span>
-                          <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">link</mat-icon>
-                        </button>
                       }
                       @if (
                         wallet.isMobileBrowser() &&

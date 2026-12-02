@@ -109,7 +109,7 @@ export interface LiveMarketState {
   error: string | null;
 }
 
-export type KnownSolanaProviderId = 'phantom' | 'solflare' | 'backpack' | 'mwa';
+export type KnownSolanaProviderId = 'phantom' | 'solflare' | 'backpack';
 export type SolanaProviderId = KnownSolanaProviderId | (string & {});
 
 export type WalletLifecycleStep =
@@ -130,7 +130,6 @@ export interface WalletProviderInfo {
   connectionMethod:
     | 'injected'
     | 'wallet-standard'
-    | 'mobile-mwa'
     | 'mobile-deeplink'
     | 'mobile-browse'
     | 'unavailable';
@@ -143,12 +142,11 @@ export interface WalletConnectionState {
   lifecycleStep: WalletLifecycleStep;
   providerId: SolanaProviderId | null;
   providerName: string | null;
-  connectionType: 'extension' | 'wallet-standard' | 'mobile-mwa' | 'mobile-deeplink' | null;
+  connectionType: 'extension' | 'wallet-standard' | 'mobile-deeplink' | null;
   publicKey: string | null;
   shortAddress: string | null;
   solBalance: number | null;
   errorMessage: string | null;
-  canOfferDeeplinkFallback?: boolean;
   pendingDeeplinkUrl?: string | null;
   pendingCustomSchemeUrl?: string | null;
 }

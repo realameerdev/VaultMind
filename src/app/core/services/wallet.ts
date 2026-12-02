@@ -1,12 +1,5 @@
 import {isPlatformBrowser} from '@angular/common';
 import {DestroyRef, Injectable, PLATFORM_ID, computed, inject, signal} from '@angular/core';
-import {
-  SolanaMobileWalletAdapterError,
-  SolanaMobileWalletAdapterErrorCode,
-  SolanaMobileWalletAdapterProtocolError,
-  SolanaMobileWalletAdapterProtocolErrorCode,
-  transact,
-} from '@solana-mobile/mobile-wallet-adapter-protocol';
 import {DEPRECATED_getWallets} from '@wallet-standard/app';
 import type {Wallet} from '@wallet-standard/base';
 import bs58 from 'bs58';
@@ -63,7 +56,7 @@ interface PendingMobileStore {
 interface ConnectedMobileSession {
   providerId: SolanaProviderId;
   providerName: string;
-  connectionType: 'mobile-mwa' | 'mobile-deeplink';
+  connectionType: 'mobile-deeplink';
   publicKey: string;
   walletEncKey?: string;
 }
@@ -91,7 +84,6 @@ export class WalletService {
 
   readonly isModalOpen = signal(false);
   readonly isMobileBrowser = signal(false);
-  readonly isAndroidBrowser = signal(false);
   readonly isEmbeddedFrame = signal(false);
   private readonly detectionTick = signal(0);
   private readonly standardWallets = signal<Map<SolanaProviderId, Wallet>>(new Map());
@@ -110,7 +102,6 @@ export class WalletService {
     shortAddress: null,
     solBalance: null,
     errorMessage: null,
-    canOfferDeeplinkFallback: false,
     pendingDeeplinkUrl: null,
     pendingCustomSchemeUrl: null,
   });
@@ -141,7 +132,6 @@ export class WalletService {
   readonly providers = computed<WalletProviderInfo[]>(() => {
     this.detectionTick();
     const isMobile = this.isMobileBrowser();
-    const isAndroid = this.isAndroidBrowser();
     const stdMap = this.standardWallets();
     const win = isPlatformBrowser(this.platformId)
       ? (window as SolanaWindow)
@@ -170,14 +160,14 @@ export class WalletService {
     const currentUrl = isPlatformBrowser(this.platformId) ? window.location.href : '';
     const origin = isPlatformBrowser(this.platformId) ? window.location.origin : '';
 
-    const coreList: WalletProviderInfo[] = [
+    return [
       {
         id: 'phantom',
         name: 'Phantom',
         subtitle: phantomInstalled
-          ? 'Detected in browser — click to approve access'
+          ? 'Detected in browser — click to approve'
           : isMobile
-            ? 'Approve connection in Phantom mobile app'
+            ? 'Approve connection in Phantom app'
             : 'Browser extension not detected',
         installed: phantomInstalled,
         connectionMethod: phantomInstalled
@@ -192,9 +182,9 @@ export class WalletService {
         id: 'solflare',
         name: 'Solflare',
         subtitle: solflareInstalled
-          ? 'Detected in browser — click to approve access'
+          ? 'Detected in browser — click to approve'
           : isMobile
-            ? 'Approve connection in Solflare mobile app'
+            ? 'Approve connection in Solflare app'
             : 'Browser extension not detected',
         installed: solflareInstalled,
         connectionMethod: solflareInstalled
@@ -211,9 +201,9 @@ export class WalletService {
         id: 'backpack',
         name: 'Backpack',
         subtitle: backpackInstalled
-          ? 'Detected in browser — click to approve access'
+          ? 'Detected in browser — click to approve'
           : isMobile
-            ? 'Approve connection in Backpack mobile app'
+            ? 'Approve connection in Backpack app'
             : 'Browser extension not detected',
         installed: backpackInstalled,
         connectionMethod: backpackInstalled
@@ -227,67 +217,11 @@ export class WalletService {
         mobileBrowseUrl: this.buildMobileBrowseUrl('backpack', currentUrl, origin),
       },
     ];
-
-    // Add any other discovered Solana Wallet Standard extensions (Glow, Brave, Jupiter, Coinbase, OKX, Trust, etc.)
-    const extraWallets: WalletProviderInfo[] = [];
-    for (const [id, wallet] of stdMap.entries()) {
-      if (id === 'phantom' || id === 'solflare' || id === 'backpack') continue;
-      extraWallets.push({
-        id,
-        name: wallet.name,
-        subtitle: 'Detected Solana wallet — click to approve access',
-        installed: true,
-        isStandardExtra: true,
-        connectionMethod: 'wallet-standard',
-        installUrl: 'https://solana.com/ecosystem/explore?categories=wallet',
-        mobileBrowseUrl: currentUrl,
-      });
-    }
-
-    // Fallback: unknown injected window.solana that did not register under Phantom/Solflare/Backpack or Wallet Standard
-    if (
-      win?.solana &&
-      typeof win.solana.connect === 'function' &&
-      !win.solana.isPhantom &&
-      !win.solana.isSolflare &&
-      !win.solana.isBackpack &&
-      extraWallets.length === 0
-    ) {
-      extraWallets.push({
-        id: 'std:browser-solana',
-        name: 'Browser Solana Wallet',
-        subtitle: 'Detected injected Solana provider — click to approve access',
-        installed: true,
-        isStandardExtra: true,
-        connectionMethod: 'injected',
-        installUrl: 'https://solana.com/ecosystem/explore?categories=wallet',
-        mobileBrowseUrl: currentUrl,
-      });
-    }
-
-    // On Android Chrome / compatible browsers, expose native Mobile Wallet Adapter (MWA) as an explicit option
-    if (isAndroid && isMobile) {
-      extraWallets.push({
-        id: 'mwa',
-        name: 'Android Mobile Wallet Adapter',
-        subtitle: this.isEmbeddedFrame()
-          ? 'Requires top-level browser tab on Android'
-          : 'Connect any MWA-compatible wallet on this device',
-        installed: true,
-        isStandardExtra: true,
-        connectionMethod: 'mobile-mwa',
-        installUrl: 'https://solanamobile.com/wallets',
-        mobileBrowseUrl: currentUrl,
-      });
-    }
-
-    return [...coreList, ...extraWallets];
   });
 
   constructor() {
     if (isPlatformBrowser(this.platformId)) {
       this.isMobileBrowser.set(this.detectMobileBrowser());
-      this.isAndroidBrowser.set(this.detectAndroidBrowser());
       this.isEmbeddedFrame.set(this.detectEmbeddedFrame());
       this.registerWalletStandardDiscovery();
       this.restoreOrHandleMobileCallback();
@@ -338,7 +272,6 @@ export class WalletService {
     this.state.update((s) => ({
       ...s,
       errorMessage: null,
-      canOfferDeeplinkFallback: false,
       pendingDeeplinkUrl: null,
       pendingCustomSchemeUrl: null,
       status: s.status === 'error' ? 'disconnected' : s.status,
@@ -358,7 +291,6 @@ export class WalletService {
         providerName: null,
         connectionType: null,
         errorMessage: null,
-        canOfferDeeplinkFallback: false,
         pendingDeeplinkUrl: null,
         pendingCustomSchemeUrl: null,
       }));
@@ -389,18 +321,10 @@ export class WalletService {
     this.clearDeeplinkTimer();
 
     const providerLabel = this.getProviderLabel(providerId);
-
-    // Explicit Android Mobile Wallet Adapter (MWA) path
-    if (providerId === 'mwa') {
-      return await this.connectWithMwa('mwa', 'Android Mobile Wallet');
-    }
-
     const injected = this.resolveInjectedProvider(providerId);
     const standardWallet = this.standardWallets().get(providerId) ?? null;
 
     // 1. Desktop Extension or In-App Mobile Wallet Browser
-    // - Preserve existing working Phantom desktop injected path first
-    // - For Solflare, Backpack, and other wallets, prefer Wallet Standard first, then safe injected fallback (without Phantom-only options)
     const shouldConnectExtension =
       Boolean(injected) || Boolean(standardWallet);
 
@@ -438,7 +362,7 @@ export class WalletService {
         }
 
         if (!SOLANA_PUBKEY_REGEX.test(pubKey)) {
-          throw new Error(`${providerLabel} did not return a valid Solana public key.`);
+          throw new Error(`${providerLabel} did not return a valid wallet address.`);
         }
 
         this.completeConnectedSession(providerId, providerLabel, usedType, pubKey);
@@ -455,7 +379,6 @@ export class WalletService {
           shortAddress: null,
           solBalance: null,
           errorMessage: message,
-          canOfferDeeplinkFallback: false,
           pendingDeeplinkUrl: null,
           pendingCustomSchemeUrl: null,
         });
@@ -463,7 +386,7 @@ export class WalletService {
       }
     }
 
-    // 2. External Mobile Browser (Android & iOS): use provider's official Encrypted Universal Link handshake (/ul/v1/connect)
+    // 2. External Mobile Browser (Android & iOS): use provider's official mobile approval link
     if (this.isMobileBrowser() && this.isDeeplinkProvider(providerId)) {
       this.initiateMobileDeepLink(providerId);
       return false;
@@ -480,7 +403,6 @@ export class WalletService {
       shortAddress: null,
       solBalance: null,
       errorMessage: `${providerLabel} wallet extension was not detected in this browser. Install ${providerLabel} or explore Demo Mode without a wallet.`,
-      canOfferDeeplinkFallback: false,
       pendingDeeplinkUrl: null,
       pendingCustomSchemeUrl: null,
     });
@@ -490,11 +412,6 @@ export class WalletService {
   connectViaUniversalLink(providerId: DeeplinkProviderId): void {
     if (!isPlatformBrowser(this.platformId)) return;
     this.initiateMobileDeepLink(providerId);
-  }
-
-  async connectViaAndroidMwa(): Promise<boolean> {
-    if (!isPlatformBrowser(this.platformId)) return false;
-    return await this.connectWithMwa('mwa', 'Android Mobile Wallet');
   }
 
   processCurrentCallbackUrl(routeProvider?: string): boolean {
@@ -534,7 +451,6 @@ export class WalletService {
       shortAddress: null,
       solBalance: null,
       errorMessage: null,
-      canOfferDeeplinkFallback: false,
       pendingDeeplinkUrl: null,
       pendingCustomSchemeUrl: null,
     });
@@ -625,7 +541,7 @@ export class WalletService {
       | undefined;
 
     if (!connectFeature || typeof connectFeature.connect !== 'function') {
-      throw new Error(`${wallet.name} does not expose standard:connect.`);
+      throw new Error(`${wallet.name} could not initiate a connection request.`);
     }
 
     let result: {accounts: readonly {address: string; chains?: readonly string[]}[]} | undefined;
@@ -654,128 +570,6 @@ export class WalletService {
     return solAccount?.address ?? '';
   }
 
-  private async connectWithMwa(
-    providerId: SolanaProviderId,
-    providerLabel: string,
-  ): Promise<boolean> {
-    if (!window.isSecureContext) {
-      this.state.set({
-        status: 'error',
-        lifecycleStep: 'error',
-        providerId,
-        providerName: providerLabel,
-        connectionType: null,
-        publicKey: null,
-        shortAddress: null,
-        solBalance: null,
-        errorMessage:
-          'Android Mobile Wallet Adapter requires a secure HTTPS context. Open VaultMind over https://.',
-        canOfferDeeplinkFallback: true,
-      });
-      return false;
-    }
-
-    if (this.isEmbeddedFrame()) {
-      this.state.set({
-        status: 'error',
-        lifecycleStep: 'error',
-        providerId,
-        providerName: providerLabel,
-        connectionType: null,
-        publicKey: null,
-        shortAddress: null,
-        solBalance: null,
-        errorMessage:
-          'VaultMind is running inside an embedded preview frame where Android blocks local MWA sockets. Open VaultMind directly in Chrome for MWA, or tap Phantom / Solflare / Backpack above to approve via encrypted mobile link.',
-        canOfferDeeplinkFallback: true,
-      });
-      return false;
-    }
-
-    this.state.set({
-      status: 'connecting',
-      lifecycleStep: 'waiting_for_authorization',
-      providerId,
-      providerName: providerLabel,
-      connectionType: 'mobile-mwa',
-      publicKey: null,
-      shortAddress: null,
-      solBalance: null,
-      errorMessage: null,
-      canOfferDeeplinkFallback: false,
-      pendingDeeplinkUrl: null,
-      pendingCustomSchemeUrl: null,
-    });
-
-    try {
-      const origin = window.location.origin;
-      // Call transact synchronously from user click so Chrome preserves user gesture;
-      // icon MUST start with '/' per MWA AppIdentity specification.
-      const authResult = await transact(async (wallet) => {
-        return await wallet.authorize({
-          chain: 'solana:mainnet',
-          identity: {
-            name: 'VaultMind',
-            uri: origin,
-            icon: '/favicon.ico',
-          },
-        });
-      });
-
-      const primaryAccount = authResult?.accounts?.[0];
-      if (!primaryAccount?.address) {
-        throw new Error('Wallet authorization succeeded without returning a Solana account.');
-      }
-
-      const pubKey = this.decodeMwaAddressToBase58(primaryAccount.address);
-      if (!SOLANA_PUBKEY_REGEX.test(pubKey)) {
-        throw new Error('Wallet returned an invalid Solana public key.');
-      }
-
-      const resolvedProviderLabel = authResult.wallet_uri_base?.toLowerCase().includes('phantom')
-        ? 'Phantom'
-        : authResult.wallet_uri_base?.toLowerCase().includes('solflare')
-          ? 'Solflare'
-          : authResult.wallet_uri_base?.toLowerCase().includes('backpack')
-            ? 'Backpack'
-            : providerLabel;
-
-      const resolvedProviderId: SolanaProviderId =
-        resolvedProviderLabel === 'Phantom'
-          ? 'phantom'
-          : resolvedProviderLabel === 'Solflare'
-            ? 'solflare'
-            : resolvedProviderLabel === 'Backpack'
-              ? 'backpack'
-              : providerId;
-
-      this.completeConnectedSession(
-        resolvedProviderId,
-        resolvedProviderLabel,
-        'mobile-mwa',
-        pubKey,
-      );
-      return true;
-    } catch (err) {
-      const {message, offerFallback} = this.classifyMwaError(err, providerLabel);
-      this.state.set({
-        status: 'error',
-        lifecycleStep: 'error',
-        providerId,
-        providerName: providerLabel,
-        connectionType: null,
-        publicKey: null,
-        shortAddress: null,
-        solBalance: null,
-        errorMessage: message,
-        canOfferDeeplinkFallback: offerFallback,
-        pendingDeeplinkUrl: null,
-        pendingCustomSchemeUrl: null,
-      });
-      return false;
-    }
-  }
-
   private initiateMobileDeepLink(providerId: DeeplinkProviderId): void {
     const providerName = this.getProviderLabel(providerId);
     this.setConnectingState(providerId, providerName, 'request_initiated', 'mobile-deeplink');
@@ -801,8 +595,7 @@ export class WalletService {
         shortAddress: null,
         solBalance: null,
         errorMessage:
-          'Browser storage is disabled, so VaultMind cannot store the temporary X25519 handshake key. Enable site storage or open VaultMind inside your wallet app browser.',
-        canOfferDeeplinkFallback: false,
+          'Browser storage is disabled, so VaultMind cannot store your temporary connection session. Enable site storage or open VaultMind inside your wallet app browser.',
       });
       return;
     }
@@ -844,7 +637,6 @@ export class WalletService {
       shortAddress: null,
       solBalance: null,
       errorMessage: null,
-      canOfferDeeplinkFallback: false,
       pendingDeeplinkUrl: deeplinkUrl,
       pendingCustomSchemeUrl: customSchemeUrl,
     });
@@ -872,8 +664,7 @@ export class WalletService {
           publicKey: null,
           shortAddress: null,
           solBalance: null,
-          errorMessage: `Tap "Approve in ${providerName}" below to open the ${providerName} authorization prompt and grant read-only access.`,
-          canOfferDeeplinkFallback: this.isAndroidBrowser(),
+          errorMessage: `Tap "Approve in ${providerName}" below to open the ${providerName} approval prompt and grant read-only access.`,
           pendingDeeplinkUrl: deeplinkUrl,
           pendingCustomSchemeUrl: customSchemeUrl,
         });
@@ -929,8 +720,7 @@ export class WalletService {
             ...s,
             status: 'error',
             lifecycleStep: 'error',
-            errorMessage: `Returned from ${name} without receiving an authorization confirmation. Tap "Approve in ${name}" below to try again or approve inside ${name}'s browser.`,
-            canOfferDeeplinkFallback: this.isAndroidBrowser(),
+            errorMessage: `Returned from ${name} before approval completed. Tap "Approve in ${name}" below to try again or approve inside ${name}'s browser.`,
           }));
         }
       }, 900);
@@ -940,14 +730,14 @@ export class WalletService {
   private completeConnectedSession(
     providerId: SolanaProviderId,
     providerName: string,
-    connectionType: 'extension' | 'wallet-standard' | 'mobile-mwa' | 'mobile-deeplink',
+    connectionType: 'extension' | 'wallet-standard' | 'mobile-deeplink',
     pubKey: string,
     walletEncKey?: string,
   ): void {
     this.clearDeeplinkTimer();
     const shortAddress = `${pubKey.slice(0, 4)}...${pubKey.slice(-4)}`;
 
-    if (connectionType === 'mobile-mwa' || connectionType === 'mobile-deeplink') {
+    if (connectionType === 'mobile-deeplink') {
       const sessionRecord: ConnectedMobileSession = {
         providerId,
         providerName,
@@ -964,7 +754,7 @@ export class WalletService {
       this.attachExtensionListeners(providerId, providerName, connectionType);
     }
 
-    // Establish connected state immediately upon authorization — NEVER gated on Helius RPC or SOL balance
+    // Establish connected state immediately upon authorization — NEVER gated on RPC or SOL balance
     this.state.set({
       status: 'connected',
       lifecycleStep: 'wallet_connected',
@@ -975,7 +765,6 @@ export class WalletService {
       shortAddress,
       solBalance: null,
       errorMessage: null,
-      canOfferDeeplinkFallback: false,
       pendingDeeplinkUrl: null,
       pendingCustomSchemeUrl: null,
     });
@@ -1107,7 +896,6 @@ export class WalletService {
       providerName,
       connectionType,
       errorMessage: null,
-      canOfferDeeplinkFallback: false,
       pendingDeeplinkUrl: null,
       pendingCustomSchemeUrl: null,
     }));
@@ -1210,12 +998,11 @@ export class WalletService {
             lifecycleStep: 'wallet_connected',
             providerId: parsed.providerId,
             providerName: parsed.providerName,
-            connectionType: parsed.connectionType ?? 'mobile-deeplink',
+            connectionType: 'mobile-deeplink',
             publicKey: parsed.publicKey,
             shortAddress: `${parsed.publicKey.slice(0, 4)}...${parsed.publicKey.slice(-4)}`,
             solBalance: null,
             errorMessage: null,
-            canOfferDeeplinkFallback: false,
             pendingDeeplinkUrl: null,
             pendingCustomSchemeUrl: null,
           });
@@ -1379,8 +1166,7 @@ export class WalletService {
         solBalance: null,
         errorMessage: isRejected
           ? `Connection request was declined in ${providerName}. Approve the prompt in ${providerName} when ready to connect.`
-          : errorMessage || `Connection request failed in ${providerName} (code ${errorCode}).`,
-        canOfferDeeplinkFallback: false,
+          : errorMessage || `Connection request was not approved in ${providerName}.`,
       });
       this.isModalOpen.set(true);
       return true;
@@ -1391,13 +1177,13 @@ export class WalletService {
         const pending = this.consumePendingSession(providerId);
         if (!pending) {
           throw new Error(
-            'Mobile wallet handshake session was missing or cleared. Tap Connect again to start a fresh encrypted handshake.',
+            'Your wallet approval session expired or was cleared. Tap Connect again to retry.',
           );
         }
 
         if (Date.now() - pending.createdAt > PENDING_TTL_MS) {
           throw new Error(
-            'Mobile wallet authorization session expired after 15 minutes. Tap Connect again.',
+            'Wallet approval session expired after 15 minutes. Tap Connect again.',
           );
         }
 
@@ -1412,7 +1198,7 @@ export class WalletService {
         );
 
         if (!decryptedBytes) {
-          throw new Error('Could not decrypt wallet authorization payload.');
+          throw new Error('Could not verify the wallet approval response. Please try connecting again.');
         }
 
         const decoded = JSON.parse(new TextDecoder().decode(decryptedBytes)) as {
@@ -1421,7 +1207,7 @@ export class WalletService {
         const pubKey = decoded.public_key ?? '';
 
         if (!SOLANA_PUBKEY_REGEX.test(pubKey)) {
-          throw new Error('Wallet response did not contain a valid Solana public key.');
+          throw new Error('Your wallet did not return a valid Solana address.');
         }
 
         this.completeConnectedSession(
@@ -1445,15 +1231,14 @@ export class WalletService {
           errorMessage:
             err instanceof Error
               ? err.message
-              : `Failed to verify ${providerName} mobile authorization.`,
-          canOfferDeeplinkFallback: false,
+              : `Could not complete ${providerName} mobile approval.`,
         });
         this.isModalOpen.set(true);
         return true;
       }
     }
 
-    // Callback route reached without encrypted payload or error params
+    // Callback route reached without approval payload or error params
     this.consumePendingSession(providerId);
     this.state.set({
       status: 'error',
@@ -1464,8 +1249,7 @@ export class WalletService {
       publicKey: null,
       shortAddress: null,
       solBalance: null,
-      errorMessage: `Returned from ${providerName} without an authorization payload. Try again or open VaultMind directly inside ${providerName}'s browser.`,
-      canOfferDeeplinkFallback: this.isAndroidBrowser(),
+      errorMessage: `Returned from ${providerName} without completing approval. Try again or open VaultMind directly inside ${providerName}'s browser.`,
     });
     this.isModalOpen.set(true);
     return true;
@@ -1508,74 +1292,6 @@ export class WalletService {
     }
   }
 
-  private classifyMwaError(
-    err: unknown,
-    providerLabel: string,
-  ): {message: string; offerFallback: boolean} {
-    if (err instanceof SolanaMobileWalletAdapterProtocolError) {
-      if (err.code === SolanaMobileWalletAdapterProtocolErrorCode.ERROR_AUTHORIZATION_FAILED) {
-        return {
-          message: `Connection request was declined in ${providerLabel}. Approve the authorization prompt to connect your wallet.`,
-          offerFallback: false,
-        };
-      }
-      return {
-        message: err.message || `${providerLabel} rejected the authorization request.`,
-        offerFallback: true,
-      };
-    }
-
-    if (err instanceof SolanaMobileWalletAdapterError) {
-      switch (err.code) {
-        case SolanaMobileWalletAdapterErrorCode.ERROR_WALLET_NOT_FOUND:
-          return {
-            message:
-              'No Android Mobile Wallet Adapter app responded. Select Phantom, Solflare, or Backpack above to use their encrypted mobile approval link instead.',
-            offerFallback: true,
-          };
-        case SolanaMobileWalletAdapterErrorCode.ERROR_SESSION_TIMEOUT:
-          return {
-            message:
-              'Timed out waiting for Android wallet handshake. Ensure your wallet app is unlocked or select Phantom / Solflare / Backpack directly above.',
-            offerFallback: true,
-          };
-        case SolanaMobileWalletAdapterErrorCode.ERROR_ASSOCIATION_CANCELLED:
-        case SolanaMobileWalletAdapterErrorCode.ERROR_SESSION_CLOSED:
-          return {
-            message:
-              'The Android wallet session closed before completing authorization. Try again or select Phantom / Solflare / Backpack above.',
-            offerFallback: true,
-          };
-        case SolanaMobileWalletAdapterErrorCode.ERROR_LOOPBACK_ACCESS_BLOCKED:
-        case SolanaMobileWalletAdapterErrorCode.ERROR_BROWSER_NOT_SUPPORTED:
-          return {
-            message:
-              'This mobile browser blocked local wallet socket communication. Open VaultMind in Chrome for Android or select Phantom / Solflare / Backpack above.',
-            offerFallback: true,
-          };
-        case SolanaMobileWalletAdapterErrorCode.ERROR_SECURE_CONTEXT_REQUIRED:
-          return {
-            message:
-              'Android Mobile Wallet Adapter requires HTTPS. Open VaultMind over an https:// URL.',
-            offerFallback: true,
-          };
-        default:
-          return {
-            message: err.message || `Unable to establish ${providerLabel} mobile session.`,
-            offerFallback: true,
-          };
-      }
-    }
-
-    return {
-      message:
-        err instanceof Error
-          ? err.message
-          : `Unable to complete ${providerLabel} mobile connection.`,
-      offerFallback: true,
-    };
-  }
-
   private formatProviderError(err: unknown, providerLabel: string): string {
     if (this.isUserRejectionError(err)) {
       return `Connection request was declined in ${providerLabel}. Approve the prompt in ${providerLabel} to connect.`;
@@ -1598,21 +1314,6 @@ export class WalletService {
       msg.includes('cancelled') ||
       msg.includes('canceled')
     );
-  }
-
-  private decodeMwaAddressToBase58(address: string): string {
-    if (SOLANA_PUBKEY_REGEX.test(address)) {
-      return address;
-    }
-    const normalized = address.replace(/-/g, '+').replace(/_/g, '/');
-    const padLength = (4 - (normalized.length % 4)) % 4;
-    const padded = normalized + '='.repeat(padLength);
-    const binary = atob(padded);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return bs58.encode(bytes);
   }
 
   private cleanCallbackQueryParams(url: URL): void {
@@ -1723,11 +1424,6 @@ export class WalletService {
     return `std:${slug}`;
   }
 
-  private detectAndroidBrowser(): boolean {
-    if (typeof navigator === 'undefined') return false;
-    return /Android/i.test(navigator.userAgent || '');
-  }
-
   private detectMobileBrowser(): boolean {
     if (typeof navigator === 'undefined') return false;
     const ua = navigator.userAgent || '';
@@ -1749,10 +1445,8 @@ export class WalletService {
     if (providerId === 'phantom') return 'Phantom';
     if (providerId === 'solflare') return 'Solflare';
     if (providerId === 'backpack') return 'Backpack';
-    if (providerId === 'mwa') return 'Android Mobile Wallet';
     const std = this.standardWallets().get(providerId);
     if (std?.name) return std.name;
-    if (providerId === 'std:browser-solana') return 'Browser Solana Wallet';
     return providerId;
   }
 

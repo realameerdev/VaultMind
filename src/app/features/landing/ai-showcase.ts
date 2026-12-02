@@ -32,9 +32,9 @@ import {ScrollReveal} from '../../shared/directives/scroll-reveal';
             </div>
             <div class="text-xs text-[#94A3B8]">
               @if (isWalletMode()) {
-                Connected Wallet (&#36;{{ treasury.totalValueUsd().toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) }}) · Live On-Chain Context
+                Connected Wallet (&#36;{{ treasury.totalValueUsd().toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) }}) · Live Balances
               } @else {
-                Simulated Demo Portfolio (&#36;1,248,420.00) · Predefined Demo Responses
+                Demo Portfolio (&#36;1,248,420.00)
               }
             </div>
           </div>
@@ -308,7 +308,7 @@ export class AiShowcase {
       content:
         'Welcome to the VaultMind interactive demo assistant. Select a suggested question above or type your own prompt to inspect the simulated $1,248,420.00 Solana treasury.',
       timestamp: 'Ready',
-      sourceLabel: 'Simulated Demo Intelligence',
+      sourceLabel: 'Demo Preview',
       highlights: [
         {label: 'Demo Treasury', value: '$1,248,420', tone: 'neutral'},
         {label: 'Top Exposure', value: 'SOL · 53.67%', tone: 'warning'},

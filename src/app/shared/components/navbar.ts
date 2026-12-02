@@ -89,12 +89,16 @@ import {VaultmindLogo} from './vaultmind-logo';
               <span class="font-mono-tabular">{{ wallet.state().shortAddress }}</span>
             </button>
           } @else {
-            <a
-              routerLink="/auth/sign-in"
-              class="px-3.5 py-2 text-sm font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
+            <button
+              type="button"
+              (click)="wallet.openModal()"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#101D30] border border-slate-400/20 text-xs font-semibold text-[#CBD5E1] hover:text-[#F8FAFC] hover:bg-[#142238] transition-colors whitespace-nowrap shrink-0"
             >
-              Sign In
-            </a>
+              <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-[#10B981]">
+                account_balance_wallet
+              </mat-icon>
+              <span>Connect Wallet</span>
+            </button>
           }
           <a
             [routerLink]="wallet.isConnected() ? '/dashboard' : '/demo'"
@@ -154,13 +158,6 @@ import {VaultmindLogo} from './vaultmind-logo';
                 {{ wallet.isConnected() ? 'Wallet: ' + wallet.state().shortAddress : 'Connect Solana Wallet' }}
               </span>
             </button>
-            <a
-              routerLink="/auth/sign-in"
-              (click)="mobileMenuOpen.set(false)"
-              class="w-full inline-flex items-center justify-center px-4 py-3 rounded-xl border border-slate-400/20 text-sm font-medium text-[#F8FAFC] hover:bg-[#101D30] transition-colors"
-            >
-              Sign In
-            </a>
             <a
               [routerLink]="wallet.isConnected() ? '/dashboard' : '/demo'"
               (click)="mobileMenuOpen.set(false)"

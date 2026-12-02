@@ -60,7 +60,7 @@ const SOLANA_ECOSYSTEM_IDS = new Set([
             Live Crypto Market Prices
           </h1>
           <p class="text-sm text-[#94A3B8] mt-1">
-            Real-time USD spot prices, 24h performance, market cap, and trading volume for 500+ cryptocurrencies via CoinGecko.
+            Live USD spot prices, 24h performance, market cap, and trading volume across 500+ cryptocurrencies.
           </p>
         </div>
 
@@ -91,7 +91,7 @@ const SOLANA_ECOSYSTEM_IDS = new Set([
           <div class="text-xl sm:text-2xl font-bold text-[#F8FAFC] font-mono-tabular">
             {{ coins().length > 0 ? coins().length : '500+' }}
           </div>
-          <div class="text-[11px] text-[#10B981]">CoinGecko Market Cap Top 500</div>
+          <div class="text-[11px] text-[#10B981]">Top 500 by Market Cap</div>
         </div>
 
         <div
@@ -129,7 +129,7 @@ const SOLANA_ECOSYSTEM_IDS = new Set([
               {{ formatChange(sol.price_change_percentage_24h) }} (24h)
             </div>
           } @else {
-            <div class="text-[11px] text-[#64748B]">Awaiting feed</div>
+            <div class="text-[11px] text-[#64748B]">Loading...</div>
           }
         </div>
 
@@ -138,13 +138,21 @@ const SOLANA_ECOSYSTEM_IDS = new Set([
           [revealDelay]="195"
           class="p-4 sm:p-5 rounded-[18px] bg-[#101D30] border border-slate-400/15 space-y-1"
         >
-          <div class="text-xs text-[#94A3B8]">Feed Status</div>
-          <div class="text-sm sm:text-base font-bold text-[#F8FAFC] mt-1">
-            {{ isLoading() ? 'Fetching Feed...' : staleWarning() ? 'Cached Snapshot' : 'CoinGecko Live' }}
+          <div class="text-xs text-[#94A3B8]">Top 24h Gainer</div>
+          <div class="text-xl sm:text-2xl font-bold text-[#F8FAFC] font-mono-tabular uppercase truncate">
+            @if (topGainer(); as gainer) {
+              {{ gainer.symbol }}
+            } @else {
+              —
+            }
           </div>
-          <div class="text-[11px] text-[#94A3B8] truncate">
-            {{ updatedAtLabel() }}
-          </div>
+          @if (topGainer(); as gainer) {
+            <div class="text-[11px] font-mono-tabular font-semibold text-[#10B981]">
+              {{ formatChange(gainer.price_change_percentage_24h) }} (24h)
+            </div>
+          } @else {
+            <div class="text-[11px] text-[#64748B]">Loading...</div>
+          }
         </div>
       </div>
 
@@ -155,7 +163,7 @@ const SOLANA_ECOSYSTEM_IDS = new Set([
           <div class="flex items-start gap-2.5 text-[#F8FAFC]">
             <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#F59E0B] shrink-0">warning</mat-icon>
             <div>
-              <div class="font-semibold text-[#F59E0B]">CoinGecko Market Feed Notice</div>
+              <div class="font-semibold text-[#F59E0B]">Market Prices Notice</div>
               <p class="text-[#94A3B8] mt-0.5">{{ errorMessage() }}</p>
             </div>
           </div>
@@ -164,7 +172,7 @@ const SOLANA_ECOSYSTEM_IDS = new Set([
             (click)="loadCoins(true)"
             class="px-3.5 py-2 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#07111F] font-semibold shrink-0"
           >
-            Retry Feed
+            Retry
           </button>
         </div>
       }
@@ -555,7 +563,7 @@ export class MarketExplorer implements OnInit {
 
       if (!res.ok || body.source === 'unavailable') {
         this.errorMessage.set(
-          body.error || 'Unable to load live cryptocurrency prices from CoinGecko.',
+          body.error || 'Unable to load live cryptocurrency prices right now.',
         );
         return;
       }
@@ -616,14 +624,14 @@ export class MarketExplorer implements OnInit {
     () => this.coins().filter((c) => (c.price_change_percentage_24h ?? 0) < 0).length,
   );
 
-  readonly updatedAtLabel = computed(() => {
-    const iso = this.updatedAt();
-    if (!iso) return 'Not yet synced';
-    return new Date(iso).toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    });
+  readonly topGainer = computed(() => {
+    const list = this.coins().filter(
+      (c) => typeof c.price_change_percentage_24h === 'number' && Number.isFinite(c.price_change_percentage_24h),
+    );
+    if (list.length === 0) return null;
+    return [...list].sort(
+      (a, b) => (b.price_change_percentage_24h ?? -9999) - (a.price_change_percentage_24h ?? -9999),
+    )[0] ?? null;
   });
 
   readonly filteredCoins = computed(() => {

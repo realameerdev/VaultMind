@@ -16,7 +16,7 @@ import {AllocationDonutChart} from '../../shared/components/allocation-donut-cha
             Portfolio Analytics
           </h1>
           <p class="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-            Asset-level exposure, volatility breakdown, and CoinGecko market reference prices.
+            Asset-level exposure, volatility breakdown, and live USD market prices.
           </p>
         </div>
 
@@ -32,22 +32,22 @@ import {AllocationDonutChart} from '../../shared/components/allocation-donut-cha
           >
             sync
           </mat-icon>
-          <span>{{ treasury.isLoadingMarket() ? 'Refreshing...' : 'Refresh CoinGecko Prices' }}</span>
+          <span>{{ treasury.isLoadingMarket() ? 'Refreshing...' : 'Refresh Prices' }}</span>
         </button>
       </div>
 
-      <!-- CoinGecko Market Reference Strip -->
+      <!-- Market Reference Strip -->
       <div class="p-4 sm:p-5 rounded-2xl bg-[#0F1C2E] border border-slate-400/14 space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#10B981]">show_chart</mat-icon>
-            <h2 class="text-sm font-semibold text-[#F8FAFC]">CoinGecko Market Reference</h2>
+            <h2 class="text-sm font-semibold text-[#F8FAFC]">Market Reference Prices</h2>
           </div>
           <span class="text-xs text-[#94A3B8]">
             @if (treasury.liveMarket().source === 'coingecko-live') {
-              Live CoinGecko Feed · Updated just now
+              Updated just now
             } @else if (treasury.mode() === 'wallet') {
-              Live CoinGecko feed temporarily unavailable
+              Live prices temporarily unavailable
             } @else {
               Demo Reference Prices
             }

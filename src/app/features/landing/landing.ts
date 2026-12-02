@@ -105,7 +105,7 @@ import {AiShowcase} from './ai-showcase';
                 </div>
 
                 <p class="text-xs text-[#64748B] pt-1">
-                  Powered by Solana · Market intelligence by CoinGecko
+                  Built on Solana · Live USD market valuations
                 </p>
               </div>
 
@@ -188,7 +188,7 @@ import {AiShowcase} from './ai-showcase';
                             verified_user
                           </mat-icon>
                           <p class="text-xs text-[#94A3B8] leading-relaxed">
-                            <span class="font-semibold text-[#F8FAFC]">Live Account Active:</span>
+                            <span class="font-semibold text-[#F8FAFC]">Live Wallet Active:</span>
                             @if (!treasury.hasNonZeroAssets()) {
                               Your connected wallet shows &#36;0.00 across 0 holdings.
                             } @else {
@@ -481,7 +481,7 @@ import {AiShowcase} from './ai-showcase';
                 </p>
               </div>
               <span class="text-xs font-medium" [class]="wallet.isConnected() ? 'text-[#10B981]' : 'text-[#94A3B8]'">
-                {{ wallet.isConnected() ? 'Connected Wallet · Live Solana Mainnet' : 'Demo Values · Simulated Portfolio' }}
+                {{ wallet.isConnected() ? 'Connected Wallet · Live Balances' : 'Demo Values · Simulated Portfolio' }}
               </span>
             </div>
 
@@ -559,7 +559,7 @@ import {AiShowcase} from './ai-showcase';
                 >
                   <div class="flex items-center gap-2 text-xs font-semibold text-[#10B981]">
                     <mat-icon class="!text-[17px] !w-[17px] !h-[17px]">analytics</mat-icon>
-                    <span>{{ wallet.isConnected() ? 'Connected Wallet Summary' : 'AI Portfolio Insight (Simulated)' }}</span>
+                    <span>{{ wallet.isConnected() ? 'Connected Wallet Summary' : 'Portfolio Insight (Demo)' }}</span>
                   </div>
                   @if (wallet.isConnected()) {
                     <p class="text-sm text-[#94A3B8] leading-relaxed">
@@ -1031,15 +1031,15 @@ export class Landing {
     },
     {
       q: 'How does VaultMind analyze my portfolio?',
-      a: 'VaultMind combines your read-only wallet balances (or simulated demo portfolio data) with market pricing from CoinGecko and your user-defined treasury policies to compute concentration weights, liquidity reserves, and scenario drawdowns.',
+      a: 'VaultMind combines your read-only wallet balances (or simulated demo portfolio data) with live USD market pricing and your treasury policies to calculate allocation weights, liquidity reserves, and scenario drawdowns.',
     },
     {
       q: 'Is VaultMind connected to Solana?',
-      a: 'Yes. VaultMind supports connecting compatible Solana browser wallets such as Phantom, Solflare, and Backpack to read your public wallet address and fetch on-chain SOL balances via Solana JSON-RPC.',
+      a: 'Yes. VaultMind supports connecting Phantom, Solflare, and Backpack so you can share your public address and view your live Solana balances.',
     },
     {
       q: 'Do I need to connect my wallet?',
-      a: 'No. You can explore the entire VaultMind platform—including portfolio charts, scenario modeling, treasury policies, and the AI assistant—immediately in Public Demo Mode without connecting a wallet or creating an account.',
+      a: 'No. You can explore the entire VaultMind platform—including portfolio charts, scenario modeling, treasury policies, and the AI assistant—immediately in Public Demo Mode without connecting a wallet.',
     },
     {
       q: 'Does VaultMind execute trades automatically?',
@@ -1047,11 +1047,11 @@ export class Landing {
     },
     {
       q: 'Does VaultMind store my private keys?',
-      a: 'Never. VaultMind is strictly non-custodial. It never requests, transmits, or stores private keys or recovery seed phrases. Wallet authentication happens exclusively through your wallet adapter.',
+      a: 'Never. VaultMind is strictly non-custodial. It never requests, transmits, or stores private keys or recovery seed phrases. Wallet approval happens directly inside your wallet app or extension.',
     },
     {
-      q: 'What data does CoinGecko provide?',
-      a: 'CoinGecko provides USD reference spot prices, 24-hour percentage changes, and market capitalization metrics used to value holdings and power market intelligence displays.',
+      q: 'How is my portfolio valued?',
+      a: 'VaultMind uses live USD spot prices, 24-hour market movements, and market capitalization metrics to value holdings and power market intelligence views.',
     },
     {
       q: 'Is VaultMind financial advice?',

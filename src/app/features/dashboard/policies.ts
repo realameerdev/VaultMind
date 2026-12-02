@@ -16,7 +16,7 @@ import {TreasuryService} from '../../core/services/treasury';
             Treasury Policies &amp; Smart Alerts
           </h1>
           <p class="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-            Define portfolio guardrails and alert conditions. Changes persist locally in your browser.
+            Define portfolio guardrails and alert conditions for your treasury.
           </p>
         </div>
 
@@ -370,20 +370,32 @@ export class DashboardPolicies {
   });
 
   readonly policyForm = new FormGroup({
-    title: new FormControl('', {nonNullable: true, validators: [Validators.required]}),
+    title: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(120)],
+    }),
     category: new FormControl<TreasuryPolicy['category']>('Concentration', {nonNullable: true}),
     thresholdValue: new FormControl(45, {
       nonNullable: true,
       validators: [Validators.required, Validators.min(1), Validators.max(100)],
     }),
-    ruleSummary: new FormControl('', {nonNullable: true, validators: [Validators.required]}),
+    ruleSummary: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(3), Validators.maxLength(300)],
+    }),
   });
 
   readonly alertForm = new FormGroup({
-    title: new FormControl('', {nonNullable: true, validators: [Validators.required]}),
+    title: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(120)],
+    }),
     assetSymbol: new FormControl('SOL', {nonNullable: true}),
     severity: new FormControl<SmartAlert['severity']>('warning', {nonNullable: true}),
-    condition: new FormControl('', {nonNullable: true, validators: [Validators.required]}),
+    condition: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.minLength(2), Validators.maxLength(200)],
+    }),
   });
 
   createPolicy(): void {

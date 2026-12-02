@@ -46,7 +46,7 @@ import {VaultmindLogo} from './vaultmind-logo';
             </p>
 
             <div class="text-xs text-[#64748B] space-y-1">
-              <p>Market intelligence powered by CoinGecko API.</p>
+              <p>Live market pricing and non-custodial Solana treasury analytics.</p>
               <p>AI-generated insights are informational and do not constitute investment advice.</p>
             </div>
           </div>
@@ -122,11 +122,6 @@ import {VaultmindLogo} from './vaultmind-logo';
                     Treasury Policies
                   </a>
                 </li>
-                <li>
-                  <a routerLink="/auth/sign-in" class="hover:text-[#10B981] transition-colors">
-                    Sign In
-                  </a>
-                </li>
               </ul>
             </div>
 
@@ -144,9 +139,6 @@ import {VaultmindLogo} from './vaultmind-logo';
                   <a routerLink="/terms" class="hover:text-[#10B981] transition-colors">
                     Terms of Use
                   </a>
-                </li>
-                <li class="pt-1 text-xs text-[#64748B]">
-                  X / Discord / GitHub (Channels pending launch)
                 </li>
               </ul>
             </div>

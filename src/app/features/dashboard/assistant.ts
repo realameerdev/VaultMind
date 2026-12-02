@@ -34,7 +34,7 @@ import {WalletService} from '../../core/services/wallet';
                   : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               "
             >
-              Simulated Demo AI
+              Demo AI
             </button>
             <button
               type="button"
@@ -46,7 +46,7 @@ import {WalletService} from '../../core/services/wallet';
                   : 'text-[#94A3B8] hover:text-[#F8FAFC]'
               "
             >
-              Live AI Analyst
+              Live AI
             </button>
           </div>
         }
@@ -61,7 +61,7 @@ import {WalletService} from '../../core/services/wallet';
             </span>
             <div class="min-w-0">
               <div class="text-sm font-semibold text-[#F8FAFC]">
-                {{ engineMode() === 'live' ? 'Live Treasury Agent' : 'Simulated Treasury Agent' }}
+                {{ engineMode() === 'live' ? 'Live Treasury Copilot' : 'Demo Treasury Copilot' }}
               </div>
               <div class="text-xs text-[#94A3B8] font-mono-tabular truncate">
                 Portfolio: &#36;{{ treasury.totalValueUsd().toLocaleString('en-US', {maximumFractionDigits: 2}) }} · {{ treasury.activeAssets().length }} asset(s) · {{ treasury.policies().length }} policies
@@ -298,7 +298,7 @@ export class DashboardAssistant {
         ? 'Connected to your live Solana wallet context. Ask any question about your real holdings, valuation, or concentration.'
         : 'Ready to analyze your active treasury portfolio. Choose a prompt above or enter a custom question below.',
       timestamp: 'Ready',
-      sourceLabel: isWallet ? 'Connected Wallet Intelligence' : 'Simulated Demo Intelligence',
+      sourceLabel: isWallet ? 'Connected Wallet' : 'Demo Preview',
     };
   }
 }

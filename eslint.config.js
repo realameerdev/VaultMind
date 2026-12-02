@@ -3,8 +3,15 @@ const eslint = require('@eslint/js');
 const {defineConfig} = require('eslint/config');
 const tseslint = require('typescript-eslint');
 const angular = require('angular-eslint');
+const rawFirebaseRulesPlugin = require('@firebase/eslint-plugin-security-rules');
+const firebaseRulesPlugin = rawFirebaseRulesPlugin.default ?? rawFirebaseRulesPlugin;
+const flatRecommended = firebaseRulesPlugin.configs['flat/recommended'];
 
 module.exports = defineConfig([
+  {
+    ignores: ['dist/**/*', '.angular/**/*'],
+  },
+  ...(Array.isArray(flatRecommended) ? flatRecommended : [flatRecommended]),
   {
     files: ['**/*.ts'],
     extends: [

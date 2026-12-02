@@ -54,21 +54,6 @@ export const routes: Routes = [
     ],
   },
   {
-    path: 'auth/sign-in',
-    loadComponent: () =>
-      import('./features/auth/sign-in').then((m) => m.SignIn),
-  },
-  {
-    path: 'auth/sign-up',
-    loadComponent: () =>
-      import('./features/auth/sign-up').then((m) => m.SignUp),
-  },
-  {
-    path: 'auth/forgot-password',
-    loadComponent: () =>
-      import('./features/auth/forgot-password').then((m) => m.ForgotPassword),
-  },
-  {
     path: 'privacy',
     data: {section: 'privacy'},
     loadComponent: () =>

@@ -20,9 +20,9 @@ import {WalletService} from '../../core/services/wallet';
           <mat-icon class="animate-spin">sync</mat-icon>
         </div>
         <div class="space-y-1">
-          <h1 class="text-lg font-bold text-[#F8FAFC]">Completing Wallet Authorization</h1>
+          <h1 class="text-lg font-bold text-[#F8FAFC]">Completing Wallet Approval</h1>
           <p class="text-xs text-[#94A3B8]">
-            Verifying encrypted session handshake and redirecting to your VaultMind treasury...
+            Confirming your connection and opening your VaultMind treasury...
           </p>
         </div>
       </div>

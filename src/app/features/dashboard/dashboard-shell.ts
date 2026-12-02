@@ -1,7 +1,6 @@
 import {ChangeDetectionStrategy, Component, inject, signal} from '@angular/core';
 import {MatIconModule} from '@angular/material/icon';
 import {RouterLink, RouterLinkActive, RouterOutlet} from '@angular/router';
-import {AuthService} from '../../core/services/auth';
 import {TreasuryService} from '../../core/services/treasury';
 import {WalletService} from '../../core/services/wallet';
 import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
@@ -102,8 +101,8 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
             <a routerLink="/" class="hover:text-[#F8FAFC] transition-colors">
               Home
             </a>
-            <a routerLink="/auth/sign-in" class="hover:text-[#F8FAFC] transition-colors">
-              {{ auth.currentUser() ? 'Account' : 'Sign In' }}
+            <a routerLink="/market" class="hover:text-[#F8FAFC] transition-colors">
+              Live Market
             </a>
           </div>
         </div>
@@ -111,15 +110,15 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
 
       <!-- Main Workspace -->
       <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <!-- Top Bar (compact on mobile <= 56px to leave maximum room for data) -->
+        <!-- Top Bar -->
         <header
           class="sticky top-0 z-30 h-14 sm:h-16 px-3.5 sm:px-6 lg:px-8 bg-[#07111F]/92 backdrop-blur-md border-b border-slate-400/12 flex items-center justify-between gap-3"
         >
-          <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-2 min-w-0">
             <button
               type="button"
               (click)="mobileNavOpen.set(!mobileNavOpen())"
-              class="lg:hidden w-9 h-9 inline-flex items-center justify-center rounded-xl text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#0F1C2E] transition-colors shrink-0"
+              class="lg:hidden w-9 h-9 inline-flex items-center justify-center rounded-lg text-[#94A3B8] hover:text-[#F8FAFC] hover:bg-[#0F1C2E] transition-colors shrink-0"
               aria-label="Toggle workspace menu"
             >
               <mat-icon class="!text-[20px] !w-[20px] !h-[20px]">
@@ -135,7 +134,7 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
               <span class="truncate">
                 {{
                   treasury.mode() === 'demo'
-                    ? 'Simulated Demo Environment'
+                    ? 'Demo Workspace'
                     : 'Connected Solana Wallet'
                 }}
               </span>
@@ -153,7 +152,7 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
             <button
               type="button"
               (click)="wallet.openModal()"
-              class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 min-h-[36px] sm:min-h-[38px] rounded-xl border text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 h-9 rounded-lg border text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
               [class]="
                 wallet.isConnected()
                   ? 'bg-[#0F1C2E] border-emerald-500/35 text-[#F8FAFC] hover:bg-[#142338]'
@@ -168,37 +167,37 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
           </div>
         </header>
 
-        <!-- Mobile & Tablet Quick Navigation Bar (1-tap access to all 6 workspace routes without opening menu) -->
+        <!-- Mobile & Tablet Quick Navigation Grid (All 6 tabs cleanly visible without clipping or scrollbars) -->
         <nav
-          class="lg:hidden bg-[#0A1525] border-b border-slate-400/12 px-3.5 sm:px-6 py-2 overflow-x-auto"
-          aria-label="Workspace quick tabs"
+          class="lg:hidden bg-[#091423] border-b border-slate-400/12 px-3.5 sm:px-6 py-2"
+          aria-label="Workspace navigation"
         >
-          <div class="flex items-center gap-1.5 min-w-max">
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
             @for (item of navItems; track item.route) {
               <a
                 [routerLink]="item.route"
-                routerLinkActive="bg-[#142338] text-[#10B981] border-emerald-500/30"
+                routerLinkActive="bg-[#132338] text-[#10B981] border-emerald-500/25"
                 [routerLinkActiveOptions]="{exact: item.exact}"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-transparent text-xs font-medium text-[#94A3B8] hover:text-[#F8FAFC] transition-colors whitespace-nowrap shrink-0"
+                class="h-9 px-2 rounded-lg border border-transparent bg-[#0B1728]/70 text-[11px] font-medium text-[#94A3B8] hover:text-[#F8FAFC] inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap min-w-0"
               >
-                <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">{{ item.icon }}</mat-icon>
-                <span>{{ item.shortLabel }}</span>
+                <mat-icon class="!text-[15px] !w-[15px] !h-[15px] shrink-0">{{ item.icon }}</mat-icon>
+                <span class="truncate">{{ item.shortLabel }}</span>
               </a>
             }
           </div>
         </nav>
 
-        <!-- Mobile Expandable Menu (Home, Account & Mode Controls) -->
+        <!-- Mobile Expandable Menu (Home & Mode Controls) -->
         @if (mobileNavOpen()) {
           <div
-            class="lg:hidden border-b border-slate-400/15 bg-[#0A1525] px-4 py-3.5 space-y-3"
+            class="lg:hidden border-b border-slate-400/15 bg-[#0A1525] px-4 py-3 space-y-3"
           >
             @if (!wallet.isConnected()) {
               <div class="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   (click)="treasury.setMode('demo'); mobileNavOpen.set(false)"
-                  class="py-2 rounded-xl text-xs font-semibold border transition-colors"
+                  class="py-2 rounded-lg text-xs font-semibold border transition-colors"
                   [class]="
                     treasury.mode() === 'demo'
                       ? 'bg-[#142338] border-[#10B981]/40 text-[#10B981]'
@@ -210,7 +209,7 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
                 <button
                   type="button"
                   (click)="selectWalletMode(); mobileNavOpen.set(false)"
-                  class="py-2 rounded-xl text-xs font-semibold border transition-colors"
+                  class="py-2 rounded-lg text-xs font-semibold border transition-colors"
                   [class]="
                     treasury.mode() === 'wallet'
                       ? 'bg-[#142338] border-[#10B981]/40 text-[#10B981]'
@@ -231,45 +230,48 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
                 <span>Back to Home</span>
               </a>
               <a
-                routerLink="/auth/sign-in"
+                routerLink="/market"
                 (click)="mobileNavOpen.set(false)"
                 class="inline-flex items-center gap-1.5 py-1.5 hover:text-[#F8FAFC]"
               >
-                <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">person</mat-icon>
-                <span>{{ auth.currentUser() ? 'Account' : 'Sign In' }}</span>
+                <mat-icon class="!text-[16px] !w-[16px] !h-[16px]">candlestick_chart</mat-icon>
+                <span>Live Market</span>
               </a>
             </div>
           </div>
         }
 
-        <!-- Compact Status Strip (Demo vs Connected Wallet) -->
-        <div class="px-3.5 sm:px-6 lg:px-8 pt-3.5 sm:pt-5">
+        <!-- Sleek Status & Wallet Action Strip -->
+        <div class="px-3.5 sm:px-6 lg:px-8 pt-3 sm:pt-4">
           <div class="max-w-7xl mx-auto">
             @if (treasury.mode() === 'demo') {
               <div
-                class="px-3.5 py-2.5 rounded-xl bg-[#0C1829] border border-slate-400/14 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs"
+                class="px-3.5 py-2.5 rounded-xl bg-[#0C1829] border border-slate-400/12 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
               >
                 <div class="flex items-center gap-2 text-[#94A3B8] min-w-0">
-                  <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-[#F59E0B] shrink-0">
-                    info
+                  <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-[#F59E0B] shrink-0">
+                    science
                   </mat-icon>
-                  <span class="leading-snug">
-                    <strong class="text-[#F8FAFC]">Demo Mode:</strong>
-                    Simulated &#36;1,248,420.00 portfolio, separated from live wallets.
+                  <span class="leading-snug truncate">
+                    <strong class="text-[#F8FAFC] font-semibold">Demo Mode</strong>
+                    <span aria-hidden="true"> · </span>
+                    <span class="font-mono-tabular">&#36;1,248,420.00</span> simulated
+                    <span class="hidden md:inline"> · separated from live wallets</span>
                   </span>
                 </div>
                 <button
                   type="button"
                   (click)="wallet.openModal()"
-                  class="font-semibold text-[#10B981] hover:text-[#34D399] transition-colors whitespace-nowrap shrink-0 ml-6 sm:ml-0"
+                  class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-lg bg-[#122034] hover:bg-[#182A44] border border-emerald-500/25 text-xs font-semibold text-[#10B981] transition-colors whitespace-nowrap shrink-0"
                 >
-                  Connect live wallet →
+                  <mat-icon class="!text-[14px] !w-[14px] !h-[14px]">account_balance_wallet</mat-icon>
+                  <span>Connect Live Wallet</span>
                 </button>
               </div>
             } @else {
               <div
-                class="px-3.5 py-2.5 rounded-xl bg-[#0C1829] border flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs"
-                [class]="treasury.walletPortfolioError() ? 'border-[#F59E0B]/40' : 'border-emerald-500/30'"
+                class="p-3 sm:px-4 sm:py-2.5 rounded-xl bg-[#0C1829] border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
+                [class]="treasury.walletPortfolioError() ? 'border-[#F59E0B]/35' : 'border-emerald-500/25'"
               >
                 <div class="flex items-center gap-2 text-[#94A3B8] min-w-0">
                   <mat-icon
@@ -290,40 +292,51 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
                           : 'verified_user'
                     }}
                   </mat-icon>
-                  <span class="leading-snug">
+                  <span class="leading-snug truncate">
                     @if (treasury.isLoadingWalletPortfolio()) {
-                      <strong class="text-[#F8FAFC]">Syncing Portfolio:</strong>
-                      Fetching balances for
-                      <span class="font-mono-tabular text-[#F8FAFC]">{{ wallet.state().shortAddress }}</span>...
+                      <strong class="text-[#F8FAFC]">Syncing Portfolio</strong>
+                      <span aria-hidden="true"> · </span>
+                      <span class="font-mono-tabular text-[#CBD5E1]">{{ wallet.state().shortAddress }}</span>
                     } @else if (treasury.walletPortfolioError()) {
                       <strong class="text-[#F59E0B]">
-                        Connected ({{ wallet.state().providerName }} · <span class="font-mono-tabular">{{ wallet.state().shortAddress }}</span>) — Sync Issue:
+                        {{ wallet.state().providerName }} · <span class="font-mono-tabular">{{ wallet.state().shortAddress }}</span>
                       </strong>
-                      {{ treasury.walletPortfolioError() }}
+                      <span aria-hidden="true"> — </span>
+                      <span>{{ treasury.walletPortfolioError() }}</span>
                     } @else {
-                      <strong class="text-[#F8FAFC]">Live Wallet:</strong>
-                      <span class="font-mono-tabular text-[#F8FAFC]">{{ wallet.state().shortAddress }}</span>
-                      · {{ treasury.activeAssets().length }} active asset(s)
+                      <strong class="text-[#F8FAFC]">{{ wallet.state().providerName }}</strong>
+                      <span aria-hidden="true"> · </span>
+                      <span class="font-mono-tabular text-[#CBD5E1]">{{ wallet.state().shortAddress }}</span>
+                      <span aria-hidden="true"> · </span>
+                      <span>{{ treasury.activeAssets().length }} asset(s)</span>
                     }
                   </span>
                 </div>
-                <div class="flex items-center gap-3.5 ml-6 sm:ml-0 shrink-0">
+
+                <div class="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
                   @if (wallet.state().publicKey; as pubKey) {
                     <button
                       type="button"
                       [disabled]="treasury.isLoadingWalletPortfolio()"
                       (click)="treasury.loadWalletPortfolio(pubKey)"
-                      class="font-semibold text-[#10B981] hover:text-[#34D399] transition-colors whitespace-nowrap disabled:opacity-50"
+                      class="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] rounded-lg bg-[#122034] hover:bg-[#182A44] border border-slate-400/18 text-xs font-semibold text-[#F8FAFC] transition-colors whitespace-nowrap disabled:opacity-50"
                     >
-                      {{ treasury.walletPortfolioError() ? 'Retry' : 'Refresh' }}
+                      <mat-icon
+                        class="!text-[15px] !w-[15px] !h-[15px] text-[#10B981]"
+                        [class.animate-spin]="treasury.isLoadingWalletPortfolio()"
+                      >
+                        refresh
+                      </mat-icon>
+                      <span>{{ treasury.isLoadingWalletPortfolio() ? 'Reloading...' : 'Reload On-Chain' }}</span>
                     </button>
                   }
                   <button
                     type="button"
                     (click)="disconnectWallet()"
-                    class="font-semibold text-[#F87171] hover:text-[#FCA5A5] transition-colors whitespace-nowrap"
+                    class="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[36px] rounded-lg bg-[#122034] hover:bg-[#1F1B2C] border border-slate-400/18 hover:border-[#F87171]/40 text-xs font-semibold text-[#CBD5E1] hover:text-[#F87171] transition-colors whitespace-nowrap"
                   >
-                    Disconnect
+                    <mat-icon class="!text-[15px] !w-[15px] !h-[15px]">link_off</mat-icon>
+                    <span>Disconnect</span>
                   </button>
                 </div>
               </div>
@@ -342,7 +355,6 @@ import {VaultmindLogo} from '../../shared/components/vaultmind-logo';
 export class DashboardShell {
   readonly treasury = inject(TreasuryService);
   readonly wallet = inject(WalletService);
-  readonly auth = inject(AuthService);
 
   readonly mobileNavOpen = signal(false);
 

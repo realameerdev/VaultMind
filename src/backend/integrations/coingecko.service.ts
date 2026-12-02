@@ -154,14 +154,13 @@ export class CoinGeckoService {
     try {
       const res = await this.fetchCoinGeckoResponse(pathAndQuery, COINGECKO_TIMEOUT_MS);
       if (!res.ok) {
-        const msg = `CoinGecko returned HTTP ${res.status}`;
-        logger.warn('coingecko', msg, {idsCount: ids.length});
+        logger.warn('coingecko', `CoinGecko returned HTTP ${res.status}`, {idsCount: ids.length});
         return {
           source: 'unavailable',
           cached: false,
           updatedAt: null,
           prices: null,
-          error: msg,
+          error: 'Live market prices are temporarily unavailable.',
         };
       }
 
@@ -184,7 +183,7 @@ export class CoinGeckoService {
         cached: false,
         updatedAt: null,
         prices: null,
-        error: message,
+        error: 'Live market prices are temporarily unavailable.',
       };
     }
   }
@@ -302,7 +301,7 @@ export class CoinGeckoService {
           updatedAt: new Date(this.marketCoinsCache.fetchedAt).toISOString(),
           total: slice.length,
           coins: slice,
-          error: `Showing cached market snapshot (${message})`,
+          error: 'Showing recent market prices while live updates refresh.',
         };
       }
 
@@ -313,7 +312,7 @@ export class CoinGeckoService {
         updatedAt: null,
         total: 0,
         coins: [],
-        error: message,
+        error: 'Live market prices are temporarily unavailable. Please try again shortly.',
       };
     }
   }
@@ -341,9 +340,10 @@ export class CoinGeckoService {
         COINGECKO_TIMEOUT_MS,
       );
       if (!res.ok) {
+        logger.warn('coingecko', `CoinGecko historical chart returned HTTP ${res.status}`, {cleanId, days});
         throw new UpstreamError(
           'COINGECKO_HISTORY_ERROR',
-          `CoinGecko historical chart returned HTTP ${res.status}`,
+          'Historical price chart is temporarily unavailable. Please try again shortly.',
           502,
         );
       }
@@ -367,9 +367,12 @@ export class CoinGeckoService {
       };
     } catch (err) {
       if (err instanceof UpstreamError) throw err;
+      logger.warn('coingecko', 'Historical prices fetch failed', {
+        message: err instanceof Error ? err.message : 'unknown',
+      });
       throw new UpstreamError(
         'COINGECKO_NETWORK_ERROR',
-        err instanceof Error ? err.message : 'Unable to fetch historical prices from CoinGecko',
+        'Historical price chart is temporarily unavailable. Please try again shortly.',
         502,
       );
     }

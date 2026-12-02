@@ -16,10 +16,10 @@ import {Navbar} from '../../shared/components/navbar';
             <p class="text-xs font-semibold text-[#10B981]">LEGAL · PRIVACY</p>
             <h1 class="text-3xl font-bold text-[#F8FAFC]">Privacy Policy</h1>
             <p class="text-sm text-[#94A3B8] leading-relaxed">
-              VaultMind operates on a non-custodial architecture. Connecting a Solana wallet shares only your public wallet address to retrieve read-only on-chain balances. VaultMind never requests, collects, or stores private keys or recovery phrases.
+              VaultMind is strictly non-custodial. Connecting a Solana wallet shares only your public address to display your balances. VaultMind never asks for, collects, or stores private keys or recovery phrases.
             </p>
             <p class="text-sm text-[#94A3B8] leading-relaxed">
-              Demo Mode policies and alert preferences are stored locally in your browser via localStorage. Market reference pricing requests are proxied server-side to CoinGecko without transmitting wallet addresses.
+              Your policy rules and alert preferences stay private on your device, and live market price updates never transmit your wallet address.
             </p>
           </div>
         } @else {

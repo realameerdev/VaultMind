@@ -41,9 +41,10 @@ export class SolanaRpcService {
   private getRpcEndpoint(): {url: string; host: string} {
     const cfg = getBackendConfig();
     if (!cfg.isRpcConfigured || !cfg.solanaRpcUrl || !cfg.solanaRpcHost) {
+      logger.error('solana-rpc', 'Solana RPC is not configured (missing SOLANA_RPC_URL or HELIUS_API_KEY)');
       throw new ConfigurationError(
         'RPC_NOT_CONFIGURED',
-        'Solana Helius RPC is not configured. Set SOLANA_RPC_URL or HELIUS_API_KEY in server environment secrets.',
+        'Wallet balance service is temporarily unavailable. Please try again later.',
       );
     }
     return {url: cfg.solanaRpcUrl, host: cfg.solanaRpcHost};
@@ -68,40 +69,52 @@ export class SolanaRpcService {
       });
 
       if (response.status === 401 || response.status === 403) {
+        logger.error('solana-rpc', `RPC authentication failed at ${host}`, {status: response.status, method});
         throw new UpstreamError(
           'RPC_AUTH_FAILED',
-          `RPC authentication failed at ${host} (HTTP ${response.status}). Verify your Helius API key.`,
+          'Wallet balance service is temporarily unavailable. Please try again shortly.',
           502,
         );
       }
 
       if (response.status === 429) {
+        logger.warn('solana-rpc', `RPC rate limit reached at ${host}`, {method});
         throw new UpstreamError(
           'RPC_RATE_LIMITED',
-          `RPC rate limit reached at ${host}. Please retry shortly.`,
+          'Wallet balance lookup is busy right now. Please wait a moment and try again.',
           429,
         );
       }
 
       if (!response.ok) {
+        logger.error('solana-rpc', `RPC HTTP ${response.status} from ${host}`, {method});
         throw new UpstreamError(
           'RPC_HTTP_ERROR',
-          `Solana RPC returned HTTP ${response.status} from ${host}.`,
+          'Unable to retrieve wallet balances right now. Please try again shortly.',
           502,
         );
       }
 
       const payload = (await response.json()) as JsonRpcResponse<T>;
       if (payload.error) {
+        logger.error('solana-rpc', `RPC JSON error for ${method}`, {
+          code: payload.error.code,
+          message: payload.error.message,
+        });
         throw new UpstreamError(
           'RPC_JSON_ERROR',
-          `Solana RPC error (${payload.error.code}): ${payload.error.message}`,
+          'Unable to retrieve wallet balances right now. Please try again shortly.',
           502,
         );
       }
 
       if (payload.result === undefined) {
-        throw new UpstreamError('RPC_EMPTY_RESULT', `Solana RPC returned no result for ${method}.`, 502);
+        logger.error('solana-rpc', `RPC returned empty result for ${method}`);
+        throw new UpstreamError(
+          'RPC_EMPTY_RESULT',
+          'Unable to retrieve wallet balances right now. Please try again shortly.',
+          502,
+        );
       }
 
       return payload.result;
@@ -110,15 +123,20 @@ export class SolanaRpcService {
         throw err;
       }
       if (err instanceof Error && err.name === 'AbortError') {
+        logger.warn('solana-rpc', `RPC request ${method} timed out after ${timeoutMs}ms`);
         throw new UpstreamError(
           'RPC_TIMEOUT',
-          `Solana RPC request (${method}) timed out after ${timeoutMs}ms.`,
+          'Wallet balance lookup timed out. Please try again.',
           504,
         );
       }
       const message = err instanceof Error ? err.message : 'Unknown RPC network error';
       logger.error('solana-rpc', `RPC call ${method} failed`, {message});
-      throw new UpstreamError('RPC_NETWORK_ERROR', `Failed to reach Solana RPC: ${message}`, 502);
+      throw new UpstreamError(
+        'RPC_NETWORK_ERROR',
+        'Unable to retrieve wallet balances right now. Please try again shortly.',
+        502,
+      );
     } finally {
       clearTimeout(timer);
     }

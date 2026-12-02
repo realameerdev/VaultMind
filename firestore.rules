@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWorkspaceId(id) {
+      return id is string && id.size() >= 24 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidWorkspace(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'preferredMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'preferredMode', 'createdAt', 'updatedAt'])
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.preferredMode is string
+        && data.preferredMode in ['demo', 'wallet']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPolicy(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId', 'title', 'category', 'ruleSummary',
+          'thresholdValue', 'unit', 'currentValue', 'enabled',
+          'status', 'walletAddress', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'title', 'category', 'ruleSummary',
+          'thresholdValue', 'unit', 'currentValue', 'enabled',
+          'status', 'walletAddress', 'createdAt', 'updatedAt'
+        ])
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 120
+        && data.category is string
+        && data.category in ['Concentration', 'Liquidity', 'Drawdown', 'Execution']
+        && data.ruleSummary is string
+        && data.ruleSummary.size() >= 3
+        && data.ruleSummary.size() <= 300
+        && (data.thresholdValue is int || data.thresholdValue is float)
+        && data.thresholdValue >= 1
+        && data.thresholdValue <= 100
+        && data.unit is string
+        && data.unit == '%'
+        && (data.currentValue is int || data.currentValue is float)
+        && data.currentValue >= 0
+        && data.currentValue <= 100
+        && data.enabled is bool
+        && data.status is string
+        && data.status in ['Compliant', 'Attention']
+        && data.walletAddress is string
+        && data.walletAddress.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlert(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId', 'title', 'condition', 'assetSymbol',
+          'severity', 'enabled', 'triggered', 'lastChecked',
+          'walletAddress', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'title', 'condition', 'assetSymbol',
+          'severity', 'enabled', 'triggered', 'lastChecked',
+          'walletAddress', 'createdAt', 'updatedAt'
+        ])
+        && isValidWorkspaceId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && data.title is string
+        && data.title.size() >= 2
+        && data.title.size() <= 120
+        && data.condition is string
+        && data.condition.size() >= 2
+        && data.condition.size() <= 200
+        && data.assetSymbol is string
+        && data.assetSymbol.size() >= 1
+        && data.assetSymbol.size() <= 24
+        && data.severity is string
+        && data.severity in ['info', 'warning', 'critical']
+        && data.enabled is bool
+        && data.triggered is bool
+        && data.lastChecked is string
+        && data.lastChecked.size() >= 1
+        && data.lastChecked.size() <= 60
+        && data.walletAddress is string
+        && data.walletAddress.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function hasValidParentWorkspace(workspaceId) {
+      return exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+        && get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.workspaceId == workspaceId;
+    }
+
+    // --- Auth-Free Capability-Scoped Treasury Workspaces ---
+    match /workspaces/{workspaceId} {
+      // Non-enumerable: direct get only with exact high-entropy workspaceId
+      allow get: if isValidWorkspaceId(workspaceId)
+        && (resource == null || existing().workspaceId == workspaceId);
+      allow list: if false;
+
+      allow create: if isValidWorkspaceId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidWorkspaceId(workspaceId)
+        && isValidWorkspace(incoming(), workspaceId)
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['preferredMode', 'updatedAt']);
+
+      allow delete: if false;
+
+      // --- Workspace Treasury Policies ---
+      match /policies/{policyId} {
+        allow get: if isValidWorkspaceId(workspaceId)
+          && isValidId(policyId)
+          && (resource == null || existing().workspaceId == workspaceId);
+        allow list: if isValidWorkspaceId(workspaceId)
+          && existing().workspaceId == workspaceId;
+
+        allow create: if isValidWorkspaceId(workspaceId)
+          && isValidId(policyId)
+          && isValidPolicy(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(workspaceId);
+
+        allow update: if isValidWorkspaceId(workspaceId)
+          && isValidId(policyId)
+          && isValidPolicy(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['currentValue', 'status', 'updatedAt'])
+          )
+          && hasValidParentWorkspace(workspaceId);
+
+        allow delete: if isValidWorkspaceId(workspaceId)
+          && isValidId(policyId)
+          && existing().workspaceId == workspaceId
+          && hasValidParentWorkspace(workspaceId);
+      }
+
+      // --- Workspace Smart Alerts ---
+      match /alerts/{alertId} {
+        allow get: if isValidWorkspaceId(workspaceId)
+          && isValidId(alertId)
+          && (resource == null || existing().workspaceId == workspaceId);
+        allow list: if isValidWorkspaceId(workspaceId)
+          && existing().workspaceId == workspaceId;
+
+        allow create: if isValidWorkspaceId(workspaceId)
+          && isValidId(alertId)
+          && isValidAlert(incoming(), workspaceId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasValidParentWorkspace(workspaceId);
+
+        allow update: if isValidWorkspaceId(workspaceId)
+          && isValidId(alertId)
+          && isValidAlert(incoming(), workspaceId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['triggered', 'lastChecked', 'updatedAt'])
+          )
+          && hasValidParentWorkspace(workspaceId);
+
+        allow delete: if isValidWorkspaceId(workspaceId)
+          && isValidId(alertId)
+          && existing().workspaceId == workspaceId
+          && hasValidParentWorkspace(workspaceId);
+      }
+    }
+  }
+}

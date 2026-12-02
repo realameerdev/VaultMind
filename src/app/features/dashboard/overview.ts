@@ -11,48 +11,48 @@ import {PortfolioAreaChart} from '../../shared/components/portfolio-area-chart';
   selector: 'app-dashboard-overview',
   imports: [MatIconModule, RouterLink, PortfolioAreaChart, AllocationDonutChart],
   template: `
-    <div class="space-y-5 sm:space-y-6 max-w-7xl mx-auto">
-      <!-- Workspace Header + Balanced Action Bar -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3.5 sm:gap-4">
+    <div class="space-y-4 sm:space-y-5 max-w-7xl mx-auto">
+      <!-- Workspace Header + Balanced Action Cards -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div class="min-w-0">
-          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
+          <h1 class="text-lg sm:text-2xl font-bold tracking-tight text-[#F8FAFC]">
             Treasury Overview
           </h1>
           <p class="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-            Consolidated portfolio valuation, liquidity reserves, and policy health.
+            Portfolio valuation, liquidity reserves, and policy health.
           </p>
         </div>
 
-        <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 sm:gap-2.5 shrink-0">
+        <div class="grid grid-cols-3 sm:flex sm:items-center gap-2 shrink-0">
           <a
             routerLink="/dashboard/market"
-            class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-xl bg-[#0F1C2E] hover:bg-[#142338] border border-slate-400/18 text-xs font-semibold text-[#F8FAFC] transition-colors whitespace-nowrap"
+            class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 h-9 rounded-lg bg-[#0E1B2D] hover:bg-[#142338] border border-slate-400/15 text-xs font-semibold text-[#E2E8F0] transition-colors whitespace-nowrap"
           >
-            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-[#10B981] shrink-0">candlestick_chart</mat-icon>
+            <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-[#10B981] shrink-0">candlestick_chart</mat-icon>
             <span class="sm:hidden">Market</span>
             <span class="hidden sm:inline">Market (500+)</span>
           </a>
           <a
             routerLink="/dashboard/simulator"
-            class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-2 min-h-[40px] rounded-xl bg-[#0F1C2E] hover:bg-[#142338] border border-slate-400/18 text-xs font-semibold text-[#F8FAFC] transition-colors whitespace-nowrap"
+            class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 h-9 rounded-lg bg-[#0E1B2D] hover:bg-[#142338] border border-slate-400/15 text-xs font-semibold text-[#E2E8F0] transition-colors whitespace-nowrap"
           >
-            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] text-[#10B981] shrink-0">tune</mat-icon>
+            <mat-icon class="!text-[15px] !w-[15px] !h-[15px] text-[#10B981] shrink-0">tune</mat-icon>
             <span>Simulate</span>
           </a>
           <a
             routerLink="/dashboard/assistant"
-            class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-4 py-2 min-h-[40px] rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#07111F] text-xs font-bold transition-colors whitespace-nowrap"
+            class="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3.5 h-9 rounded-lg bg-[#10B981]/12 hover:bg-[#10B981]/20 border border-[#10B981]/35 text-[#34D399] text-xs font-semibold transition-colors whitespace-nowrap"
           >
-            <mat-icon class="!text-[16px] !w-[16px] !h-[16px] shrink-0">smart_toy</mat-icon>
+            <mat-icon class="!text-[15px] !w-[15px] !h-[15px] shrink-0">smart_toy</mat-icon>
             <span class="sm:hidden">Copilot</span>
-            <span class="hidden sm:inline">Ask AI Copilot</span>
+            <span class="hidden sm:inline">Ask Copilot</span>
           </a>
         </div>
       </div>
 
       <!-- KPI Strip (2x2 compact grid on mobile & tablet, 4-across on xl desktop) -->
-      <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <div class="p-3.5 sm:p-5 rounded-2xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
+      <div class="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div class="p-3.5 sm:p-5 rounded-xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
           <div class="text-[11px] sm:text-xs font-medium text-[#94A3B8] truncate">
             Total Treasury Value
           </div>
@@ -66,16 +66,16 @@ import {PortfolioAreaChart} from '../../shared/components/portfolio-area-chart';
             <div class="text-[11px] sm:text-xs font-medium text-[#10B981] font-mono-tabular truncate">
               @if (treasury.mode() === 'demo') {
                 +{{ treasury.timeframeDelta().pct.toFixed(2) }}% ({{ treasury.timeframe() }} Demo)
-              } @else if (treasury.walletPortfolio(); as wp) {
-                {{ wp.pricedAssetCount }} priced · {{ wp.unpricedAssetCount }} unpriced
+              } @else if (treasury.walletPortfolio()) {
+                {{ treasury.activeAssets().length }} active holding(s)
               } @else {
-                Solana Mainnet
+                Live Wallet
               }
             </div>
           }
         </div>
 
-        <div class="p-3.5 sm:p-5 rounded-2xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
+        <div class="p-3.5 sm:p-5 rounded-xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
           <div class="text-[11px] sm:text-xs font-medium text-[#94A3B8] truncate">
             Stablecoin Reserve
           </div>
@@ -90,7 +90,7 @@ import {PortfolioAreaChart} from '../../shared/components/portfolio-area-chart';
           </div>
         </div>
 
-        <div class="p-3.5 sm:p-5 rounded-2xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
+        <div class="p-3.5 sm:p-5 rounded-xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
           <div class="text-[11px] sm:text-xs font-medium text-[#94A3B8] truncate">
             Top Asset Exposure
           </div>
@@ -113,7 +113,7 @@ import {PortfolioAreaChart} from '../../shared/components/portfolio-area-chart';
           </div>
         </div>
 
-        <div class="p-3.5 sm:p-5 rounded-2xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
+        <div class="p-3.5 sm:p-5 rounded-xl bg-[#0F1C2E] border border-slate-400/14 space-y-1 min-w-0">
           <div class="text-[11px] sm:text-xs font-medium text-[#94A3B8] truncate">
             Policy Health
           </div>
@@ -210,11 +210,11 @@ import {PortfolioAreaChart} from '../../shared/components/portfolio-area-chart';
               </p>
             } @else if (treasury.isLoadingWalletPortfolio()) {
               <p class="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
-                Retrieving live SOL and SPL token balances from Solana Mainnet...
+                Loading your live wallet balances...
               </p>
             } @else if (!treasury.hasNonZeroAssets()) {
               <p class="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">
-                Your connected Solana wallet currently shows <span class="text-[#F8FAFC] font-semibold font-mono-tabular">&#36;0.00</span> across <span class="text-[#F8FAFC] font-semibold">0 active token balances</span>. Any SOL or SPL assets added to this wallet will reflect automatically upon refresh.
+                Your connected Solana wallet currently shows <span class="text-[#F8FAFC] font-semibold font-mono-tabular">&#36;0.00</span> across <span class="text-[#F8FAFC] font-semibold">0 active assets</span>. Any tokens added to this wallet will reflect automatically upon refresh.
               </p>
             } @else {
               <p class="text-xs sm:text-sm text-[#94A3B8] leading-relaxed">

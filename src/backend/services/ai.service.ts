@@ -1,6 +1,7 @@
 import {GoogleGenAI} from '@google/genai';
 import {getBackendConfig} from '../config/env';
 import {ConfigurationError, UpstreamError, ValidationError} from '../utils/errors';
+import {logger} from '../utils/logger';
 
 export class AiService {
   async analyzeTreasury(input: {
@@ -10,9 +11,10 @@ export class AiService {
   }): Promise<{source: 'gemini-live'; reply: string; generatedAt: string}> {
     const cfg = getBackendConfig();
     if (!cfg.geminiApiKey) {
+      logger.warn('ai', 'Live AI requested while GEMINI_API_KEY is not configured');
       throw new ConfigurationError(
         'MISSING_API_KEY',
-        'Live AI treasury analysis requires GEMINI_API_KEY to be configured in Settings > Secrets. Use Simulated Demo Mode in the meantime.',
+        'Live AI treasury analysis is temporarily unavailable right now. Please try Demo AI in the meantime.',
       );
     }
 
@@ -54,7 +56,12 @@ ${JSON.stringify(input.policies ?? [], null, 2)}`;
 
       const reply = response.text?.trim();
       if (!reply) {
-        throw new UpstreamError('AI_EMPTY_RESPONSE', 'AI model returned an empty response.', 502);
+        logger.warn('ai', 'AI model returned an empty response');
+        throw new UpstreamError(
+          'AI_EMPTY_RESPONSE',
+          'AI analysis could not be generated right now. Please try again.',
+          502,
+        );
       }
 
       return {
@@ -66,9 +73,12 @@ ${JSON.stringify(input.policies ?? [], null, 2)}`;
       if (err instanceof ConfigurationError || err instanceof UpstreamError) {
         throw err;
       }
+      logger.error('ai', 'AI analysis request failed', {
+        message: err instanceof Error ? err.message : 'Unknown error',
+      });
       throw new UpstreamError(
         'AI_UPSTREAM_ERROR',
-        err instanceof Error ? err.message : 'AI analysis failed',
+        'Live AI analysis is temporarily unavailable right now. Please try again shortly.',
         502,
       );
     }

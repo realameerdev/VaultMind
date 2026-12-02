@@ -243,7 +243,10 @@ describe('WalletService Multi-Wallet Connection', () => {
     expect(wallet.state().publicKey).toBe(TEST_PUBKEY_A);
   });
 
-  it('discovers and connects other Solana Wallet Standard wallets dynamically (e.g., Glow)', async () => {
+  it('exposes strictly Phantom, Solflare, and Backpack (no Android MWA or extra wallet cards)', () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36',
+    );
     const glow = createFakeStandardWallet({
       name: 'Glow',
       address: TEST_PUBKEY_B,
@@ -252,15 +255,9 @@ describe('WalletService Multi-Wallet Connection', () => {
     unregisterCleanups.push(registry.register(glow.wallet));
 
     const wallet = TestBed.inject(WalletService);
-    const glowProvider = wallet.providers().find((p) => p.name === 'Glow');
-    expect(glowProvider).toBeDefined();
-    expect(glowProvider?.connectionMethod).toBe('wallet-standard');
-
-    const ok = await wallet.connect(glowProvider!.id);
-    expect(ok).toBe(true);
-    expect(wallet.state().providerName).toBe('Glow');
-    expect(wallet.state().publicKey).toBe(TEST_PUBKEY_B);
-    expect(wallet.state().connectionType).toBe('wallet-standard');
+    const ids = wallet.providers().map((p) => p.id);
+    expect(ids).toEqual(['phantom', 'solflare', 'backpack']);
+    expect(wallet.providers().find((p) => p.id === 'mwa')).toBeUndefined();
   });
 
   it('marks state as error and remains disconnected when user rejects wallet authorization (4001)', async () => {
