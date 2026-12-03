@@ -27,6 +27,7 @@ import {
   DEMO_HISTORY_SERIES,
   DEMO_TIMEFRAME_DELTAS,
   DEMO_TREASURY_ASSETS,
+  SCENARIO_PRESETS,
   SIMULATED_ASSISTANT_PROMPTS,
 } from '../data/demo-treasury.data';
 import {
@@ -496,50 +497,190 @@ export class TreasuryService {
     }
   }
 
+  getWorkspaceAiContext() {
+    const w = this.wallet.state();
+    const top = this.topAsset();
+    const market = this.liveMarket();
+    const policyList = this.policies();
+    const alertList = this.alerts();
+
+    return {
+      mode: this.mode(),
+      timeframe: this.timeframe(),
+      timeframeDelta: this.timeframeDelta(),
+      wallet: {
+        status: w.status,
+        providerName: w.providerName,
+        shortAddress: w.shortAddress,
+        isLoadingPortfolio: this.isLoadingWalletPortfolio(),
+        portfolioError: this.walletPortfolioError(),
+      },
+      portfolio: {
+        totalValueUsd: this.totalValueUsd(),
+        stablecoinReservePct: this.stablecoinReservePct(),
+        hasNonZeroAssets: this.hasNonZeroAssets(),
+        topAsset: top
+          ? {
+              symbol: top.symbol,
+              allocationPct: top.allocationPct,
+              valueUsd: top.valueUsd,
+            }
+          : null,
+        assets: this.activeAssets(),
+      },
+      policies: {
+        compliantCount: this.compliantPolicyCount(),
+        attentionCount: this.attentionPolicyCount(),
+        totalCount: policyList.length,
+        items: policyList,
+      },
+      alerts: {
+        triggeredCount: alertList.filter((a) => a.enabled && a.triggered).length,
+        enabledCount: alertList.filter((a) => a.enabled).length,
+        totalCount: alertList.length,
+        items: alertList,
+      },
+      market: {
+        source: market.source,
+        updatedAt: market.updatedAt,
+        error: market.error,
+      },
+      scenarioPresets: SCENARIO_PRESETS,
+    };
+  }
+
   generateSimulatedAssistantReply(prompt: string): ChatMessage {
     const normalized = prompt.trim().toLowerCase();
     const isWallet = this.mode() === 'wallet' || this.wallet.isConnected();
+    const total = this.totalValueUsd();
+    const top = this.topAsset();
+    const stablePct = this.stablecoinReservePct();
+    const assets = this.activeAssets();
+    const policyList = this.policies();
+    const alertList = this.alerts();
+    const attentionPolicies = policyList.filter((p) => p.enabled && p.status === 'Attention');
+    const triggeredAlerts = alertList.filter((a) => a.enabled && a.triggered);
+    const fmtTotal = `$${total.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
 
     if (!isWallet) {
-      const match = SIMULATED_ASSISTANT_PROMPTS.find(
-        (item) =>
-          item.prompt.toLowerCase() === normalized ||
-          (normalized.includes('sol') && item.prompt.toLowerCase().includes('sol')) ||
-          (normalized.includes('bitcoin') && item.prompt.toLowerCase().includes('bitcoin')) ||
-          (normalized.includes('20%') && item.prompt.toLowerCase().includes('bitcoin')) ||
-          (normalized.includes('allocation') && item.prompt.toLowerCase().includes('allocation')) ||
-          (normalized.includes('alert') && item.prompt.toLowerCase().includes('alert')) ||
-          (normalized.includes('analyze') && item.prompt.toLowerCase().includes('analyze')),
+      const exactMatch = SIMULATED_ASSISTANT_PROMPTS.find(
+        (item) => item.prompt.toLowerCase() === normalized,
       );
-
-      if (match) {
+      if (exactMatch) {
         return {
           id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           role: 'assistant',
-          content: match.content,
+          content: exactMatch.content,
           timestamp: 'Just now',
-          sourceLabel: 'Demo Preview',
-          highlights: match.highlights,
+          sourceLabel: 'Demo AI Analysis',
+          highlights: exactMatch.highlights,
         };
       }
     }
 
-    const total = this.totalValueUsd();
-    const top = this.topAsset();
-    const stablePct = this.stablecoinReservePct();
-    const assetsCount = this.activeAssets().length;
-
-    if (isWallet && assetsCount === 0) {
+    if (isWallet && assets.length === 0) {
       return {
         id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         role: 'assistant',
         content:
-          'Your connected Solana wallet currently holds $0.00 across 0 active token balances. Once your wallet receives SOL or SPL tokens, VaultMind will analyze allocation weights, stablecoin liquidity, and concentration exposure.',
+          'Your connected Solana wallet currently holds $0.00 across 0 active token balances. Once your wallet receives SOL or SPL tokens, VaultMind will analyze allocation weights, stablecoin liquidity, and concentration exposure. You can click "Reload On-Chain" in the sidebar to refresh balances.',
         timestamp: 'Just now',
-        sourceLabel: 'Connected Wallet Summary',
+        sourceLabel: 'Workspace Summary',
         highlights: [
           {label: 'Portfolio Value', value: '$0.00', tone: 'neutral'},
           {label: 'Active Holdings', value: '0 assets', tone: 'neutral'},
+          {label: 'Active Policies', value: `${policyList.length} rules`, tone: 'neutral'},
+        ],
+      };
+    }
+
+    if (normalized.includes('policy') || normalized.includes('policies') || normalized.includes('rule') || normalized.includes('compliance')) {
+      const ruleNames =
+        attentionPolicies.length > 0
+          ? attentionPolicies.map((p) => `${p.title} (${p.currentValue}% vs ${p.thresholdValue}% limit)`).join('; ')
+          : 'All enabled policies are currently compliant.';
+      return {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        role: 'assistant',
+        content: `Your workspace tracks ${policyList.length} treasury policies (${this.compliantPolicyCount()} compliant, ${this.attentionPolicyCount()} needing attention). ${ruleNames} You can adjust thresholds or add custom rules in the Policies & Alerts tab.`,
+        timestamp: 'Just now',
+        sourceLabel: isWallet ? 'Workspace Summary' : 'Demo AI Analysis',
+        highlights: [
+          {label: 'Compliant Rules', value: `${this.compliantPolicyCount()}`, tone: 'positive'},
+          {
+            label: 'Attention Flags',
+            value: `${this.attentionPolicyCount()}`,
+            tone: this.attentionPolicyCount() > 0 ? 'warning' : 'positive',
+          },
+          {label: 'Active Alerts', value: `${triggeredAlerts.length} triggered`, tone: triggeredAlerts.length > 0 ? 'warning' : 'neutral'},
+        ],
+      };
+    }
+
+    if (normalized.includes('alert') || normalized.includes('monitor') || normalized.includes('trigger')) {
+      const triggeredSummary =
+        triggeredAlerts.length > 0
+          ? `Triggered right now: ${triggeredAlerts.map((a) => `${a.title} (${a.condition})`).join(', ')}.`
+          : 'No enabled alerts are currently triggered.';
+      return {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        role: 'assistant',
+        content: `You have ${alertList.length} Smart Alerts configured (${alertList.filter((a) => a.enabled).length} enabled). ${triggeredSummary} You can create or toggle notifications in Policies & Alerts.`,
+        timestamp: 'Just now',
+        sourceLabel: isWallet ? 'Workspace Summary' : 'Demo AI Analysis',
+        highlights: [
+          {label: 'Total Alerts', value: `${alertList.length}`, tone: 'neutral'},
+          {label: 'Triggered', value: `${triggeredAlerts.length}`, tone: triggeredAlerts.length > 0 ? 'warning' : 'positive'},
+          {label: 'Execution Mode', value: 'Non-Custodial', tone: 'positive'},
+        ],
+      };
+    }
+
+    if (normalized.includes('simulat') || normalized.includes('drop') || normalized.includes('crash') || normalized.includes('drawdown') || normalized.includes('stress')) {
+      const shockPct = normalized.includes('30') ? 0.3 : normalized.includes('35') ? 0.35 : 0.2;
+      const nonStableUsd = assets
+        .filter((a) => a.symbol !== 'USDC' && a.symbol !== 'USDT')
+        .reduce((sum, a) => sum + (a.valueUsd ?? 0), 0);
+      const lossUsd = nonStableUsd * shockPct;
+      const postShock = Math.max(0, total - lossUsd);
+      const impactPct = total > 0 ? (lossUsd / total) * 100 : 0;
+      return {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        role: 'assistant',
+        content: `A -${Math.round(shockPct * 100)}% uniform pullback across non-stablecoin holdings would reduce your ${fmtTotal} treasury by -$${lossUsd.toLocaleString('en-US', {maximumFractionDigits: 0})} (-${impactPct.toFixed(2)}%) to $${postShock.toLocaleString('en-US', {maximumFractionDigits: 0})}, while leaving stablecoins (${stablePct.toFixed(1)}%) intact. Open Scenario Simulator to run multi-asset correlated presets.`,
+        timestamp: 'Just now',
+        sourceLabel: isWallet ? 'Workspace Summary' : 'Demo AI Analysis',
+        highlights: [
+          {label: 'Projected Value', value: `$${postShock.toLocaleString('en-US', {maximumFractionDigits: 0})}`, tone: 'neutral'},
+          {label: 'Drawdown Impact', value: `-${impactPct.toFixed(2)}%`, tone: 'warning'},
+          {label: 'Stablecoin Buffer', value: `${stablePct.toFixed(1)}%`, tone: 'positive'},
+        ],
+      };
+    }
+
+    const assetMatch = assets.find(
+      (a) =>
+        normalized.includes(a.symbol.toLowerCase()) ||
+        normalized.includes(a.name.toLowerCase()),
+    );
+    if (assetMatch) {
+      const valStr =
+        assetMatch.valueUsd !== null
+          ? `$${assetMatch.valueUsd.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`
+          : 'Unpriced';
+      return {
+        id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        role: 'assistant',
+        content: `${assetMatch.name} (${assetMatch.symbol}) on ${assetMatch.chain} currently holds ${assetMatch.balance.toLocaleString('en-US', {maximumFractionDigits: 4})} units valued at ${valStr}, representing ${assetMatch.allocationPct.toFixed(2)}% of your active portfolio (volatility: ${assetMatch.volatility}).`,
+        timestamp: 'Just now',
+        sourceLabel: isWallet ? 'Workspace Summary' : 'Demo AI Analysis',
+        highlights: [
+          {label: `${assetMatch.symbol} Value`, value: valStr, tone: 'neutral'},
+          {label: 'Portfolio Weight', value: `${assetMatch.allocationPct.toFixed(2)}%`, tone: assetMatch.allocationPct > 50 ? 'warning' : 'neutral'},
+          {label: 'Volatility', value: assetMatch.volatility, tone: assetMatch.volatility === 'High' ? 'warning' : 'positive'},
         ],
       };
     }
@@ -547,19 +688,20 @@ export class TreasuryService {
     return {
       id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: 'assistant',
-      content: `Based on your ${isWallet ? 'connected Solana wallet' : 'simulated demo'} portfolio ($${total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}), ${top ? `${top.symbol} is your largest holding at ${top.allocationPct.toFixed(2)}%` : 'your balance is currently zero'}, and stablecoin reserves stand at ${stablePct.toFixed(2)}%. You have ${this.attentionPolicyCount()} policy item(s) flagged for review.`,
+      content: `Your ${isWallet ? 'connected Solana wallet' : 'simulated demo'} treasury totals ${fmtTotal} across ${assets.length} assets (${this.timeframe()} window). ${top ? `${top.symbol} is your largest holding at ${top.allocationPct.toFixed(2)}%` : 'Balances are currently zero'}, stablecoin reserves sit at ${stablePct.toFixed(2)}%, and ${this.attentionPolicyCount()} policy item(s) plus ${triggeredAlerts.length} alert(s) require attention.`,
       timestamp: 'Just now',
-      sourceLabel: isWallet ? 'Connected Wallet Summary' : 'Demo Preview',
+      sourceLabel: isWallet ? 'Workspace Summary' : 'Demo AI Analysis',
       highlights: [
-        {
-          label: 'Portfolio Value',
-          value: `$${total.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2})}`,
-          tone: 'neutral',
-        },
+        {label: 'Portfolio Value', value: fmtTotal, tone: 'neutral'},
         {
           label: 'Stablecoin Share',
           value: `${stablePct.toFixed(1)}%`,
           tone: stablePct >= 20 ? 'positive' : 'warning',
+        },
+        {
+          label: 'Policy Flags',
+          value: `${this.attentionPolicyCount()} attention`,
+          tone: this.attentionPolicyCount() > 0 ? 'warning' : 'positive',
         },
       ],
     };
@@ -567,44 +709,107 @@ export class TreasuryService {
 
   async askLiveGeminiAssistant(
     prompt: string,
+    history: ChatMessage[] = [],
   ): Promise<{ok: true; message: ChatMessage} | {ok: false; error: string}> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 45000);
+
     try {
+      const workspaceContext = this.getWorkspaceAiContext();
+      const mappedHistory = history
+        .filter(
+          (msg) =>
+            !msg.id.startsWith('copilot-welcome') &&
+            !msg.id.startsWith('welcome-') &&
+            msg.content.trim().length > 0,
+        )
+        .slice(-12)
+        .map((msg) => ({
+          role: msg.role,
+          content: msg.content,
+        }));
+
       const res = await fetch('/api/ai/analyze', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
+        signal: controller.signal,
         body: JSON.stringify({
           prompt,
+          history: mappedHistory,
+          workspaceContext,
           portfolioContext: {
-            mode: this.mode(),
-            totalValueUsd: this.totalValueUsd(),
-            stablecoinReservePct: this.stablecoinReservePct(),
-            assets: this.activeAssets(),
+            mode: workspaceContext.mode,
+            totalValueUsd: workspaceContext.portfolio.totalValueUsd,
+            stablecoinReservePct: workspaceContext.portfolio.stablecoinReservePct,
+            assets: workspaceContext.portfolio.assets,
           },
-          policies: this.policies(),
+          policies: workspaceContext.policies.items,
         }),
       });
-      const data = (await res.json()) as {reply?: string; error?: string};
+
+      const rawText = await res.text();
+      let data: {
+        reply?: string;
+        highlights?: ChatMessage['highlights'];
+        error?: string;
+        message?: string;
+      } = {};
+
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as typeof data;
+        } catch {
+          return {
+            ok: false,
+            error: 'Live AI returned an unexpected response format. Please retry your question.',
+          };
+        }
+      }
+
       if (!res.ok || !data.reply) {
         return {
           ok: false,
-          error: data.error || 'Live AI analysis is currently unavailable right now.',
+          error:
+            data.error ||
+            data.message ||
+            'Live AI analysis is currently unavailable right now. Please try again.',
         };
       }
+
+      const validHighlights = Array.isArray(data.highlights)
+        ? data.highlights.filter(
+            (h): h is NonNullable<ChatMessage['highlights']>[number] =>
+              typeof h === 'object' &&
+              h !== null &&
+              typeof h.label === 'string' &&
+              typeof h.value === 'string',
+          )
+        : undefined;
+
       return {
         ok: true,
         message: {
-          id: `msg-${Date.now()}`,
+          id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           role: 'assistant',
           content: data.reply,
           timestamp: 'Just now',
           sourceLabel: 'Live AI Analysis',
+          highlights: validHighlights && validHighlights.length > 0 ? validHighlights : undefined,
         },
       };
-    } catch {
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return {
+          ok: false,
+          error: 'Live AI request timed out. Please try sending your question again.',
+        };
+      }
       return {
         ok: false,
         error: 'Unable to complete live AI analysis right now. Please try again shortly.',
       };
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -627,6 +832,15 @@ export class TreasuryService {
         });
       }
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (
+        message.includes('the client is offline') ||
+        message.includes('unavailable') ||
+        message.includes('network')
+      ) {
+        console.warn('Firestore unavailable; continuing with local workspace storage.');
+        return;
+      }
       handleFirestoreError(error, OperationType.WRITE, workspacePath);
     }
 

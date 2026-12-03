@@ -1,4 +1,15 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
+import {isPlatformBrowser} from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {SIMULATED_ASSISTANT_PROMPTS} from '../../core/data/demo-treasury.data';
@@ -34,7 +45,7 @@ import {ScrollReveal} from '../../shared/directives/scroll-reveal';
               @if (isWalletMode()) {
                 Connected Wallet (&#36;{{ treasury.totalValueUsd().toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}) }}) · Live Balances
               } @else {
-                Demo Portfolio (&#36;1,248,420.00)
+                Demo Portfolio (&#36;1,248,420.00) · Live AI Enabled
               }
             </div>
           </div>
@@ -70,7 +81,10 @@ import {ScrollReveal} from '../../shared/directives/scroll-reveal';
       </div>
 
       <!-- Conversation Area -->
-      <div class="p-4 sm:p-6 space-y-4 max-h-[50dvh] sm:max-h-[390px] overflow-y-auto bg-[#07111F]/40">
+      <div
+        #chatContainer
+        class="p-4 sm:p-6 space-y-4 max-h-[50dvh] sm:max-h-[390px] overflow-y-auto bg-[#07111F]/40 scroll-smooth"
+      >
         @for (msg of messages(); track msg.id) {
           <div
             class="flex"
@@ -112,7 +126,7 @@ import {ScrollReveal} from '../../shared/directives/scroll-reveal';
                 class="mt-2 flex items-center justify-between gap-4 text-[11px]"
                 [class]="msg.role === 'user' ? 'text-[#07111F]/70' : 'text-[#64748B]'"
               >
-                <span>{{ msg.sourceLabel || (msg.role === 'user' ? 'You' : isWalletMode() ? 'Connected Wallet' : 'Simulated Demo') }}</span>
+                <span>{{ msg.sourceLabel || (msg.role === 'user' ? 'You' : isWalletMode() ? 'Connected Wallet' : 'VaultMind AI') }}</span>
                 <span>{{ msg.timestamp }}</span>
               </div>
             </div>
@@ -127,8 +141,15 @@ import {ScrollReveal} from '../../shared/directives/scroll-reveal';
               <mat-icon class="!text-[16px] !w-[16px] !h-[16px] animate-spin text-[#10B981]">
                 autorenew
               </mat-icon>
-              <span>{{ isWalletMode() ? 'Analyzing connected wallet balances...' : 'Analyzing simulated demo portfolio...' }}</span>
+              <span>{{ isWalletMode() ? 'Analyzing connected wallet balances...' : 'Analyzing workspace portfolio...' }}</span>
             </div>
+          </div>
+        }
+
+        @if (apiError()) {
+          <div class="p-3 rounded-2xl bg-[#142238] border border-[#F59E0B]/40 text-xs text-[#F8FAFC] flex items-start gap-2.5">
+            <mat-icon class="!text-[18px] !w-[18px] !h-[18px] text-[#F59E0B] shrink-0">warning</mat-icon>
+            <p class="text-[#94A3B8]">{{ apiError() }}</p>
           </div>
         }
       </div>
@@ -145,7 +166,7 @@ import {ScrollReveal} from '../../shared/directives/scroll-reveal';
           [placeholder]="
             isWalletMode()
               ? 'Ask about your live wallet holdings, concentration, or liquidity...'
-              : 'Ask about SOL exposure, scenario drawdowns, or treasury policy...'
+              : 'Ask any question or follow-up about exposure, policies, or scenarios...'
           "
           aria-label="Ask VaultMind assistant"
           class="flex-1 min-w-0 px-4 py-2.5 rounded-xl bg-[#101D30] border border-slate-400/20 focus:border-[#10B981] focus:outline-none text-sm text-[#F8FAFC] placeholder-[#64748B]"
@@ -163,8 +184,10 @@ import {ScrollReveal} from '../../shared/directives/scroll-reveal';
   `,
 })
 export class AiShowcase {
+  private readonly platformId = inject(PLATFORM_ID);
   readonly treasury = inject(TreasuryService);
   private readonly wallet = inject(WalletService);
+  readonly chatContainer = viewChild<ElementRef<HTMLElement>>('chatContainer');
 
   private readonly walletPrompts = [
     {prompt: 'Summarize my connected wallet balance and exposure'},
@@ -181,6 +204,7 @@ export class AiShowcase {
   );
 
   readonly isGenerating = signal(false);
+  readonly apiError = signal<string | null>(null);
 
   readonly chatForm = new FormGroup({
     prompt: new FormControl('', {
@@ -196,15 +220,36 @@ export class AiShowcase {
     effect(() => {
       const mode = this.treasury.mode();
       const connected = this.wallet.isConnected();
-      const loading = this.treasury.isLoadingWalletPortfolio();
-      const total = this.treasury.totalValueUsd().toFixed(2);
-      const count = this.treasury.activeAssets().length;
-      const key = `${mode}:${connected}:${loading}:${total}:${count}`;
+      const pubKey = this.wallet.state().publicKey ?? '';
+      const key = `${mode}:${connected}:${pubKey}`;
 
       if (key !== this.lastContextKey) {
         this.lastContextKey = key;
+        this.apiError.set(null);
         this.messages.set([this.createWelcomeMessage()]);
       }
+    });
+
+    // Refresh only the untouched welcome card if wallet balances finish loading
+    effect(() => {
+      this.treasury.isLoadingWalletPortfolio();
+      this.treasury.totalValueUsd();
+      this.treasury.activeAssets();
+
+      const current = this.messages();
+      if (current.length === 1 && current[0]?.id.startsWith('welcome-')) {
+        const refreshed = this.createWelcomeMessage();
+        if (refreshed.content !== current[0].content || refreshed.id !== current[0].id) {
+          this.messages.set([refreshed]);
+        }
+      }
+    });
+
+    effect(() => {
+      this.messages();
+      this.isGenerating();
+      this.apiError();
+      this.scrollToBottom();
     });
   }
 
@@ -217,9 +262,11 @@ export class AiShowcase {
 
   async sendPrompt(text: string): Promise<void> {
     if (this.isGenerating()) return;
+    this.apiError.set(null);
 
+    const priorHistory = this.messages();
     const userMsg: ChatMessage = {
-      id: `usr-${Date.now()}`,
+      id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: 'user',
       content: text,
       timestamp: 'Just now',
@@ -228,27 +275,38 @@ export class AiShowcase {
     this.messages.update((list) => [...list, userMsg]);
     this.isGenerating.set(true);
 
-    if (this.isWalletMode()) {
-      const res = await this.treasury.askLiveGeminiAssistant(text);
+    try {
+      const res = await this.treasury.askLiveGeminiAssistant(text, priorHistory);
       if (res.ok) {
         this.messages.update((list) => [...list, res.message]);
       } else {
         const fallback = this.treasury.generateSimulatedAssistantReply(text);
-        this.messages.update((list) => [...list, fallback]);
+        this.messages.update((list) => [
+          ...list,
+          {
+            ...fallback,
+            sourceLabel: 'Workspace Summary Fallback',
+          },
+        ]);
+        this.apiError.set(res.error);
       }
+    } finally {
       this.isGenerating.set(false);
-      return;
     }
-
-    setTimeout(() => {
-      const reply = this.treasury.generateSimulatedAssistantReply(text);
-      this.messages.update((list) => [...list, reply]);
-      this.isGenerating.set(false);
-    }, 420);
   }
 
   clearChat(): void {
+    this.apiError.set(null);
     this.messages.set([this.createWelcomeMessage()]);
+  }
+
+  private scrollToBottom(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const container = this.chatContainer()?.nativeElement;
+    if (!container) return;
+    requestAnimationFrame(() => {
+      container.scrollTop = container.scrollHeight;
+    });
   }
 
   private createWelcomeMessage(): ChatMessage {
@@ -283,7 +341,7 @@ export class AiShowcase {
         content:
           total <= 0 || this.treasury.activeAssets().length === 0
             ? 'Your connected wallet currently has $0.00 in detected Solana or SPL token balances. Demo data has been cleared—ask a question or fund the wallet to track live analytics.'
-            : `Connected to your live Solana wallet (${formattedTotal} across ${this.treasury.activeAssets().length} assets). Select a question above or ask about your real holdings.`,
+            : `Connected to your live Solana wallet (${formattedTotal} across ${this.treasury.activeAssets().length} assets). Select a question above or ask follow-up questions about your real holdings.`,
         timestamp: 'Ready',
         sourceLabel: 'Connected Wallet Intelligence',
         highlights: [
@@ -306,9 +364,9 @@ export class AiShowcase {
       id: 'welcome-1',
       role: 'assistant',
       content:
-        'Welcome to the VaultMind interactive demo assistant. Select a suggested question above or type your own prompt to inspect the simulated $1,248,420.00 Solana treasury.',
+        'Welcome to VaultMind Treasury Copilot. Select a suggested question above or type your own multi-turn questions about the active $1,248,420.00 workspace treasury, policies, and scenarios.',
       timestamp: 'Ready',
-      sourceLabel: 'Demo Preview',
+      sourceLabel: 'Workspace Copilot',
       highlights: [
         {label: 'Demo Treasury', value: '$1,248,420', tone: 'neutral'},
         {label: 'Top Exposure', value: 'SOL · 53.67%', tone: 'warning'},

@@ -1,4 +1,15 @@
-import {ChangeDetectionStrategy, Component, computed, effect, inject, signal} from '@angular/core';
+import {isPlatformBrowser} from '@angular/common';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  PLATFORM_ID,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import {FormControl, FormGroup, ReactiveFormsModule, Validators} from '@angular/forms';
 import {MatIconModule} from '@angular/material/icon';
 import {SIMULATED_ASSISTANT_PROMPTS} from '../../core/data/demo-treasury.data';
@@ -18,7 +29,7 @@ import {WalletService} from '../../core/services/wallet';
             AI Treasury Copilot
           </h1>
           <p class="text-xs sm:text-sm text-[#94A3B8] mt-0.5">
-            Ask natural-language questions grounded in your active portfolio context and treasury rules.
+            Ask multi-turn questions grounded in your live workspace state, holdings, policies, and alerts.
           </p>
         </div>
 
@@ -64,7 +75,7 @@ import {WalletService} from '../../core/services/wallet';
                 {{ engineMode() === 'live' ? 'Live Treasury Copilot' : 'Demo Treasury Copilot' }}
               </div>
               <div class="text-xs text-[#94A3B8] font-mono-tabular truncate">
-                Portfolio: &#36;{{ treasury.totalValueUsd().toLocaleString('en-US', {maximumFractionDigits: 2}) }} · {{ treasury.activeAssets().length }} asset(s) · {{ treasury.policies().length }} policies
+                Portfolio: &#36;{{ treasury.totalValueUsd().toLocaleString('en-US', {maximumFractionDigits: 2}) }} · {{ treasury.activeAssets().length }} asset(s) · {{ treasury.policies().length }} policies · {{ treasury.alerts().length }} alerts
               </div>
             </div>
           </div>
@@ -96,7 +107,10 @@ import {WalletService} from '../../core/services/wallet';
         </div>
 
         <!-- Messages -->
-        <div class="p-4 sm:p-6 space-y-4 min-h-[240px] sm:min-h-[320px] max-h-[52dvh] sm:max-h-[460px] overflow-y-auto bg-[#07111F]/40">
+        <div
+          #chatContainer
+          class="p-4 sm:p-6 space-y-4 min-h-[240px] sm:min-h-[320px] max-h-[52dvh] sm:max-h-[460px] overflow-y-auto bg-[#07111F]/40 scroll-smooth"
+        >
           @for (msg of messages(); track msg.id) {
             <div class="flex" [class]="msg.role === 'user' ? 'justify-end' : 'justify-start'">
               <div
@@ -149,7 +163,7 @@ import {WalletService} from '../../core/services/wallet';
                   autorenew
                 </mat-icon>
                 <span>
-                  {{ engineMode() === 'live' ? 'Analyzing live treasury portfolio...' : 'Analyzing demo portfolio...' }}
+                  {{ engineMode() === 'live' ? 'Analyzing live workspace context...' : 'Analyzing demo portfolio...' }}
                 </span>
               </div>
             </div>
@@ -175,7 +189,7 @@ import {WalletService} from '../../core/services/wallet';
           <input
             type="text"
             formControlName="prompt"
-            placeholder="Ask about exposure, liquidity, or scenarios..."
+            placeholder="Ask a question or follow up on exposure, policies, alerts, or stress tests..."
             aria-label="Ask AI Treasury Copilot"
             class="flex-1 min-w-0 px-3.5 sm:px-4 py-2.5 min-h-[42px] rounded-xl bg-[#0F1C2E] border border-slate-400/20 focus:border-[#10B981] focus:outline-none text-xs sm:text-sm text-[#F8FAFC] placeholder-[#8FA3BC]"
           />
@@ -197,8 +211,10 @@ import {WalletService} from '../../core/services/wallet';
   `,
 })
 export class DashboardAssistant {
+  private readonly platformId = inject(PLATFORM_ID);
   readonly treasury = inject(TreasuryService);
   readonly wallet = inject(WalletService);
+  readonly chatContainer = viewChild<ElementRef<HTMLElement>>('chatContainer');
 
   private readonly walletPrompts = [
     {prompt: 'Summarize my connected wallet balance and exposure'},
@@ -213,7 +229,7 @@ export class DashboardAssistant {
       : SIMULATED_ASSISTANT_PROMPTS,
   );
 
-  readonly engineMode = signal<'simulated' | 'live'>('simulated');
+  readonly engineMode = signal<'simulated' | 'live'>('live');
   readonly isGenerating = signal(false);
   readonly apiError = signal<string | null>(null);
 
@@ -231,7 +247,8 @@ export class DashboardAssistant {
     effect(() => {
       const m = this.treasury.mode();
       const connected = this.wallet.isConnected();
-      const key = `${m}:${connected}`;
+      const pubKey = this.wallet.state().publicKey ?? '';
+      const key = `${m}:${connected}:${pubKey}`;
       if (this.lastMode !== key) {
         this.lastMode = key;
         if (m === 'wallet' || connected) {
@@ -240,6 +257,13 @@ export class DashboardAssistant {
         this.apiError.set(null);
         this.messages.set([this.welcomeMsg()]);
       }
+    });
+
+    effect(() => {
+      this.messages();
+      this.isGenerating();
+      this.apiError();
+      this.scrollToBottom();
     });
   }
 
@@ -254,8 +278,9 @@ export class DashboardAssistant {
     if (this.isGenerating()) return;
     this.apiError.set(null);
 
+    const priorHistory = this.messages();
     const userMsg: ChatMessage = {
-      id: `usr-${Date.now()}`,
+      id: `usr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       role: 'user',
       content: text,
       timestamp: 'Just now',
@@ -264,16 +289,24 @@ export class DashboardAssistant {
     this.isGenerating.set(true);
 
     if (this.engineMode() === 'live' || this.wallet.isConnected()) {
-      const res = await this.treasury.askLiveGeminiAssistant(text);
-      if (res.ok) {
-        this.messages.update((list) => [...list, res.message]);
-      } else {
-        // Provide real-wallet factual summary without falling back to demo data
-        const fallback = this.treasury.generateSimulatedAssistantReply(text);
-        this.messages.update((list) => [...list, fallback]);
-        this.apiError.set(res.error);
+      try {
+        const res = await this.treasury.askLiveGeminiAssistant(text, priorHistory);
+        if (res.ok) {
+          this.messages.update((list) => [...list, res.message]);
+        } else {
+          const fallback = this.treasury.generateSimulatedAssistantReply(text);
+          this.messages.update((list) => [
+            ...list,
+            {
+              ...fallback,
+              sourceLabel: 'Workspace Summary Fallback',
+            },
+          ]);
+          this.apiError.set(res.error);
+        }
+      } finally {
+        this.isGenerating.set(false);
       }
-      this.isGenerating.set(false);
       return;
     }
 
@@ -281,12 +314,21 @@ export class DashboardAssistant {
       const reply = this.treasury.generateSimulatedAssistantReply(text);
       this.messages.update((list) => [...list, reply]);
       this.isGenerating.set(false);
-    }, 350);
+    }, 300);
   }
 
   clearChat(): void {
     this.apiError.set(null);
     this.messages.set([this.welcomeMsg()]);
+  }
+
+  private scrollToBottom(): void {
+    if (!isPlatformBrowser(this.platformId)) return;
+    const container = this.chatContainer()?.nativeElement;
+    if (!container) return;
+    requestAnimationFrame(() => {
+      container.scrollTop = container.scrollHeight;
+    });
   }
 
   private welcomeMsg(): ChatMessage {
@@ -295,10 +337,10 @@ export class DashboardAssistant {
       id: 'copilot-welcome',
       role: 'assistant',
       content: isWallet
-        ? 'Connected to your live Solana wallet context. Ask any question about your real holdings, valuation, or concentration.'
-        : 'Ready to analyze your active treasury portfolio. Choose a prompt above or enter a custom question below.',
+        ? 'Connected to your live Solana wallet context. Ask any question or follow-up about your real holdings, valuation, policies, or risk exposure.'
+        : 'Ready to analyze your active VaultMind workspace. Choose a prompt above or ask multi-turn questions about allocations, policies, alerts, or stress scenarios.',
       timestamp: 'Ready',
-      sourceLabel: isWallet ? 'Connected Wallet' : 'Demo Preview',
+      sourceLabel: isWallet ? 'Connected Wallet' : 'Workspace Copilot',
     };
   }
 }
