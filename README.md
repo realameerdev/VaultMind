@@ -297,7 +297,6 @@ Users remain responsible for evaluating information and for any transactions the
 
 Built to make Solana treasury information more unified, understandable and intelligent.
 
-"GitHub Repository" (https://github.com/realameerdev/VaultMind) · "Live Demo" (https://ais-pre-re6qanddjjyy6x7hx7zerp-166264406668.europe-west1.run.app/dashboard/wallets?wallet=J4bYFY7RZprdDfkWx4He8Upo1basNBYBfYhEyN5UKjPy) · "Builder on X" (https://x.com/realameerdev)
 
 Understand your treasury. Think beyond your wallet.
 
